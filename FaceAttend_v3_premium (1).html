@@ -1,0 +1,2790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceAttend — Smart Attendance</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #030712;
+  --bg2: #060d1a;
+  --surface: #0a1628;
+  --panel: #0f1e35;
+  --glass: rgba(15,30,53,0.7);
+  --border: rgba(56,103,163,0.25);
+  --border2: rgba(56,103,163,0.12);
+  --accent: #38bdf8;
+  --accent2: #818cf8;
+  --accent3: #34d399;
+  --red: #f87171;
+  --yellow: #fbbf24;
+  --green: #34d399;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --muted: #475569;
+  --font: 'Space Grotesk', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Rajdhani', sans-serif;
+  --r: 14px;
+  --r2: 20px;
+  --r3: 28px;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* ══ BACKGROUND CANVAS ══ */
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ══ NOISE OVERLAY ══ */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.4;
+}
+
+/* ══ GRID LINES ══ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(56,189,248,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56,189,248,0.025) 1px, transparent 1px);
+  background-size: 60px 60px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ══ COMMON GLASS CARD ══ */
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* ══ SCROLLBAR ══ */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+/* ══ GLOW EFFECTS ══ */
+.glow-blue { box-shadow: 0 0 30px rgba(56,189,248,0.15), 0 0 60px rgba(56,189,248,0.05); }
+.glow-green { box-shadow: 0 0 30px rgba(52,211,153,0.15), 0 0 60px rgba(52,211,153,0.05); }
+.glow-red { box-shadow: 0 0 30px rgba(248,113,113,0.15); }
+
+/* ══ LOGIN SCREEN ══ */
+#login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#login-screen.gone { display: none; }
+
+.login-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  background: rgba(6,13,26,0.92);
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  overflow: hidden;
+  box-shadow: 0 60px 120px rgba(0,0,0,0.8), 0 0 80px rgba(56,189,248,0.06), inset 0 1px 0 rgba(56,189,248,0.1);
+  width: 860px;
+  min-height: 540px;
+  backdrop-filter: blur(40px);
+}
+
+/* Left deco panel */
+.login-deco {
+  width: 340px;
+  flex-shrink: 0;
+  position: relative;
+  padding: 48px 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+.login-deco::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, rgba(56,189,248,0.08) 0%, rgba(129,140,248,0.06) 50%, rgba(52,211,153,0.04) 100%);
+}
+.login-deco::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, rgba(56,189,248,0.4), rgba(129,140,248,0.4), transparent);
+}
+
+/* Decorative circles */
+.deco-orb1 {
+  position: absolute;
+  width: 250px; height: 250px;
+  background: radial-gradient(circle, rgba(56,189,248,0.12) 0%, transparent 70%);
+  top: -60px; right: -60px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.deco-orb2 {
+  position: absolute;
+  width: 180px; height: 180px;
+  background: radial-gradient(circle, rgba(129,140,248,0.1) 0%, transparent 70%);
+  bottom: -30px; left: -30px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.deco-top { position: relative; z-index: 1; }
+.deco-icon-wrap {
+  width: 76px; height: 76px;
+  background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(129,140,248,0.15));
+  border: 1px solid rgba(56,189,248,0.3);
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  position: relative;
+  box-shadow: 0 0 40px rgba(56,189,248,0.2), inset 0 1px 0 rgba(56,189,248,0.2);
+}
+.deco-icon-inner {
+  width: 44px; height: 44px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+}
+.deco-icon-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 26px;
+  border: 1px solid rgba(56,189,248,0.2);
+  animation: pulse-ring 2.5s ease-out infinite;
+}
+@keyframes pulse-ring {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+.deco-title-wrap .title-main {
+  font-family: var(--display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.deco-title-wrap .title-main span { color: var(--accent); }
+.deco-title-wrap .title-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.deco-features { position: relative; z-index: 1; }
+.deco-feat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-bottom: 7px;
+  background: rgba(56,189,248,0.03);
+  border: 1px solid rgba(56,189,248,0.07);
+  transition: all 0.2s;
+}
+.deco-feat:hover { background: rgba(56,189,248,0.07); border-color: rgba(56,189,248,0.15); }
+.feat-icon {
+  width: 30px; height: 30px;
+  background: rgba(56,189,248,0.1);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.feat-text { font-size: 12px; color: var(--text2); font-weight: 500; }
+
+.deco-bottom { position: relative; z-index: 1; }
+.deco-version {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.version-dot {
+  width: 6px; height: 6px;
+  background: var(--accent3);
+  border-radius: 50%;
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+/* Right login form */
+.login-form {
+  flex: 1;
+  padding: 48px 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.login-form-header { margin-bottom: 36px; }
+.login-form-header h2 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  margin-bottom: 6px;
+}
+.login-form-header p {
+  font-size: 13px;
+  color: var(--text2);
+  font-family: var(--mono);
+}
+
+/* PIN setup info box */
+#pin-setup-box {
+  background: rgba(56,189,248,0.06);
+  border: 1px solid rgba(56,189,248,0.2);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.6;
+  display: none;
+}
+#pin-setup-box strong { color: var(--accent); display: block; margin-bottom: 4px; font-size: 13px; }
+
+/* PIN dots */
+.pin-display {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.pin-dot {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(56,189,248,0.25);
+  background: transparent;
+  transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+  position: relative;
+}
+.pin-dot.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 16px rgba(56,189,248,0.5);
+  transform: scale(1.1);
+}
+.pin-dot.error {
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 0 16px rgba(248,113,113,0.5);
+  animation: shake 0.4s ease;
+}
+@keyframes shake {
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-5px)}
+  40%{transform:translateX(5px)}
+  60%{transform:translateX(-3px)}
+  80%{transform:translateX(3px)}
+}
+
+#pin-label {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 24px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* PIN keypad */
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-width: 280px;
+  margin: 0 auto 14px;
+}
+.pin-key {
+  padding: 16px;
+  background: rgba(56,189,248,0.04);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 600;
+  font-family: var(--display);
+  cursor: pointer;
+  transition: all 0.15s;
+  color: var(--text);
+  letter-spacing: 1px;
+  position: relative;
+  overflow: hidden;
+}
+.pin-key::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(56,189,248,0.1), transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.pin-key:hover { border-color: rgba(56,189,248,0.4); color: var(--accent); box-shadow: 0 0 20px rgba(56,189,248,0.1); }
+.pin-key:hover::before { opacity: 1; }
+.pin-key:active { transform: scale(0.93); }
+.pin-key.del { font-size: 15px; color: var(--text2); }
+.pin-key.del:hover { color: var(--red); border-color: rgba(248,113,113,0.4); }
+.pin-key.del:hover::before { background: linear-gradient(135deg, rgba(248,113,113,0.1), transparent); opacity: 1; }
+
+.pin-err {
+  text-align: center;
+  font-size: 11px;
+  color: var(--red);
+  font-family: var(--mono);
+  min-height: 18px;
+  margin-bottom: 8px;
+}
+.login-note {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.login-note a {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(56,189,248,0.4);
+  padding-bottom: 1px;
+}
+.login-note a:hover { color: var(--yellow); border-color: var(--yellow); }
+
+/* ══ MODALS ══ */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 1200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-bg.show { display: flex; }
+
+.modal-card {
+  background: rgba(9,18,32,0.95);
+  border-radius: 24px;
+  padding: 36px;
+  max-width: 440px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.7);
+  backdrop-filter: blur(40px);
+  position: relative;
+  overflow: hidden;
+}
+.modal-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(56,189,248,0.4), transparent);
+}
+
+.modal-card.yellow-border { border: 1px solid rgba(251,191,36,0.3); }
+.modal-card.yellow-border::before { background: linear-gradient(90deg, transparent, rgba(251,191,36,0.6), transparent); }
+.modal-card.red-border { border: 1px solid rgba(248,113,113,0.3); }
+.modal-card.red-border::before { background: linear-gradient(90deg, transparent, rgba(248,113,113,0.6), transparent); }
+.modal-card.blue-border { border: 1px solid rgba(56,189,248,0.3); }
+
+.modal-icon-wrap {
+  width: 68px; height: 68px;
+  border-radius: 20px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  margin: 0 auto 20px;
+}
+.modal-icon-wrap.yellow { background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.3); }
+.modal-icon-wrap.red { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.3); }
+.modal-icon-wrap.blue { background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); }
+
+.modal-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.modal-title.yellow { color: var(--yellow); }
+.modal-title.red { color: var(--red); }
+.modal-msg { font-size: 13px; color: var(--text2); line-height: 1.7; margin-bottom: 20px; }
+
+.info-box {
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.info-box.red { background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.2); }
+.info-box.green { background: rgba(52,211,153,0.06); border: 1px solid rgba(52,211,153,0.2); }
+.info-box.yellow { background: rgba(251,191,36,0.06); border: 1px solid rgba(251,191,36,0.2); }
+.info-box .box-title { font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+.info-box .box-title.red { color: var(--red); }
+.info-box .box-title.green { color: var(--green); }
+.info-box p { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+.modal-btns { display: flex; gap: 10px; }
+.mbtn-primary {
+  flex: 1; padding: 12px;
+  border-radius: 12px;
+  font-family: var(--font); font-weight: 700; font-size: 13px;
+  cursor: pointer; border: none; transition: all 0.2s;
+}
+.mbtn-primary.red {
+  background: linear-gradient(135deg, rgba(248,113,113,0.25), rgba(248,113,113,0.12));
+  border: 1px solid rgba(248,113,113,0.5);
+  color: var(--red);
+}
+.mbtn-primary.red:hover { background: rgba(248,113,113,0.3); transform: translateY(-1px); }
+.mbtn-primary.yellow {
+  background: rgba(251,191,36,0.12);
+  border: 1px solid rgba(251,191,36,0.4);
+  color: var(--yellow);
+}
+.mbtn-primary.yellow:hover { background: rgba(251,191,36,0.2); }
+.mbtn-secondary {
+  flex: 1; padding: 12px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text2);
+  font-family: var(--font); font-weight: 600; font-size: 13px;
+  cursor: pointer; transition: all 0.2s;
+}
+.mbtn-secondary:hover { border-color: rgba(56,189,248,0.4); color: var(--accent); }
+
+/* ══ FORGOT PIN ══ */
+#forgot-pin-modal { z-index: 1300; }
+.fp-success-state { display: none; }
+
+/* ══ PERIOD LOCK ══ */
+.period-badge-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+  border-radius: 20px; padding: 6px 16px;
+  font-family: var(--mono); font-size: 12px; color: var(--red);
+  margin-bottom: 16px;
+}
+
+.time-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+.time-table td {
+  padding: 8px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border2);
+}
+.time-table td:first-child { color: var(--muted); font-family: var(--mono); }
+.time-table td:last-child { text-align: right; font-weight: 600; font-family: var(--mono); }
+.time-table td.red { color: var(--red); }
+.time-table td.green { color: var(--green); }
+
+.tip-box {
+  background: rgba(56,189,248,0.05);
+  border: 1px solid rgba(56,189,248,0.15);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  text-align: left;
+  font-size: 11px;
+  color: var(--text2);
+  line-height: 1.6;
+}
+.tip-box strong { color: var(--accent); display: block; margin-bottom: 3px; }
+
+/* ══ DUP MODAL ══ */
+.dup-student-row {
+  display: flex; align-items: center; gap: 14px;
+  background: rgba(251,191,36,0.06);
+  border: 1px solid rgba(251,191,36,0.2);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.dup-av-wrap img {
+  width: 52px; height: 52px; border-radius: 10px; object-fit: cover;
+  border: 2px solid rgba(251,191,36,0.5);
+}
+.dup-av-wrap .dup-av {
+  width: 52px; height: 52px; border-radius: 10px;
+  background: rgba(251,191,36,0.15);
+  border: 2px solid rgba(251,191,36,0.5);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; font-weight: 700; color: var(--yellow);
+}
+.dup-name { font-size: 15px; font-weight: 700; color: var(--text); }
+.dup-meta { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 3px; }
+.dup-dept { font-size: 11px; color: var(--yellow); margin-top: 3px; }
+@keyframes dupshake { 0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)} }
+
+/* ══ CONFIRM MODAL ══ */
+.confirm-modal-bg { z-index: 800; }
+
+/* ══ MAIN APP ══ */
+#app { display: none; position: relative; z-index: 2; }
+#app.show { display: block; }
+
+/* HEADER */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  background: rgba(3,7,18,0.9);
+  border-bottom: 1px solid var(--border2);
+}
+.header-inner {
+  max-width: 1340px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Logo */
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-mark {
+  width: 40px; height: 40px;
+  background: linear-gradient(135deg, rgba(56,189,248,0.2), rgba(129,140,248,0.15));
+  border: 1px solid rgba(56,189,248,0.3);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px;
+  position: relative;
+}
+.logo-mark::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 14px;
+  border: 1px solid rgba(56,189,248,0.15);
+}
+.logo-text-wrap .logo-name {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+.logo-name span { color: var(--accent); }
+.logo-text-wrap .logo-tagline {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* Header right */
+.header-right { display: flex; align-items: center; gap: 16px; }
+
+.stat-chips { display: flex; gap: 12px; }
+.stat-chip {
+  display: flex; flex-direction: column; align-items: flex-end;
+}
+.stat-chip .val {
+  font-family: var(--mono); font-size: 18px; font-weight: 700; line-height: 1;
+}
+.stat-chip .val.green { color: var(--green); }
+.stat-chip .val.red { color: var(--red); }
+.stat-chip .lbl {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-top: 1px;
+}
+
+.save-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(52,211,153,0.07);
+  border: 1px solid rgba(52,211,153,0.2);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-family: var(--mono); font-size: 10px; color: var(--green);
+  transition: all 0.3s;
+}
+.save-pill.saving { border-color: rgba(251,191,36,0.3); color: var(--yellow); background: rgba(251,191,36,0.07); }
+
+.user-btn {
+  display: flex; align-items: center; gap: 9px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 7px 14px 7px 7px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.user-btn:hover { border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.05); }
+.user-avatar {
+  width: 28px; height: 28px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #030712;
+}
+.user-name { font-size: 12px; font-weight: 600; }
+.user-action { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+
+/* STATUS BAR */
+.status-bar {
+  max-width: 1340px; margin: 0 auto; padding: 0 24px;
+  height: 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border2);
+}
+.status-left { display: flex; align-items: center; gap: 10px; }
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0; transition: background 0.3s;
+}
+.status-dot.loading { background: var(--yellow); animation: pulse 0.8s ease-in-out infinite; }
+.status-dot.ok { background: var(--green); }
+.status-dot.fail { background: var(--red); }
+.status-label { font-size: 11px; font-family: var(--mono); }
+.live-tag {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.25);
+  border-radius: 20px; padding: 2px 10px;
+  font-family: var(--mono); font-size: 10px; color: var(--green);
+}
+.live-tag-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 1.2s infinite; }
+
+.date-bar {
+  max-width: 1340px; margin: 0 auto; padding: 0 24px;
+  height: 34px;
+  display: flex; align-items: center;
+  border-bottom: 1px solid var(--border2);
+  font-family: var(--mono); font-size: 11px; color: var(--accent);
+  letter-spacing: 0.5px;
+}
+
+/* ══ LAYOUT ══ */
+.main-wrap { max-width: 1340px; margin: 0 auto; padding: 24px; }
+.main-grid { display: grid; grid-template-columns: 1fr 420px; gap: 24px; }
+
+/* Section titles */
+.section-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--muted);
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::before {
+  content: '';
+  width: 16px; height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  border-radius: 1px;
+}
+
+/* ══ CAMERA SECTION ══ */
+.cam-card {
+  background: rgba(6,13,26,0.8);
+  border: 1px solid var(--border);
+  border-radius: var(--r3);
+  overflow: hidden;
+  aspect-ratio: 4/3;
+  position: relative;
+}
+.cam-card video, .cam-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#ov { z-index: 2; }
+
+/* Scanning line */
+.scan-line {
+  position: absolute; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 5%, var(--accent) 20%, rgba(56,189,248,0.8) 50%, var(--accent) 80%, transparent 95%);
+  box-shadow: 0 0 8px rgba(56,189,248,0.6), 0 0 20px rgba(56,189,248,0.3);
+  z-index: 3;
+  animation: scan 3s linear infinite;
+  opacity: 0;
+}
+.scan-line.on { opacity: 0.8; }
+@keyframes scan { 0%{top:10px}100%{top:calc(100% - 10px)} }
+
+/* Corner brackets */
+.cam-corners { position: absolute; inset: 12px; z-index: 3; pointer-events: none; }
+.cc { position: absolute; width: 20px; height: 20px; }
+.cc.tl { top:0;left:0;border-top:2px solid var(--accent);border-left:2px solid var(--accent); }
+.cc.tr { top:0;right:0;border-top:2px solid var(--accent);border-right:2px solid var(--accent); }
+.cc.bl { bottom:0;left:0;border-bottom:2px solid var(--accent);border-left:2px solid var(--accent); }
+.cc.br { bottom:0;right:0;border-bottom:2px solid var(--accent);border-right:2px solid var(--accent); }
+
+/* Camera overlay badges */
+.cam-badge-tl {
+  position: absolute; top: 10px; left: 10px; z-index: 10;
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(3,7,18,0.9);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+}
+.cam-badge-tl.on { color: var(--green); border-color: rgba(52,211,153,0.35); }
+.cam-badge-tl .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.cam-badge-tl.on .dot { animation: pulse 1s infinite; }
+
+.cam-badge-tr {
+  position: absolute; top: 10px; right: 10px; z-index: 10;
+  background: rgba(56,189,248,0.12);
+  border: 1px solid rgba(56,189,248,0.3);
+  border-radius: 8px; padding: 4px 10px;
+  font-family: var(--mono); font-size: 10px; color: var(--accent);
+}
+
+.cam-period-live {
+  position: absolute; bottom: 10px; left: 10px; z-index: 10;
+  display: none; align-items: center; gap: 6px;
+  background: rgba(3,7,18,0.9);
+  border: 1px solid rgba(52,211,153,0.4);
+  border-radius: 8px; padding: 5px 11px;
+  font-family: var(--mono); font-size: 10px; color: var(--green);
+}
+.cam-period-live.show { display: flex; }
+.cam-period-dead {
+  position: absolute; bottom: 10px; left: 10px; z-index: 10;
+  display: none; align-items: center; gap: 6px;
+  background: rgba(3,7,18,0.9);
+  border: 1px solid rgba(248,113,113,0.4);
+  border-radius: 8px; padding: 5px 11px;
+  font-family: var(--mono); font-size: 10px; color: var(--red);
+}
+.cam-period-dead.show { display: flex; }
+
+/* Camera placeholder */
+.cam-placeholder {
+  position: absolute; inset: 0; z-index: 3;
+  background: rgba(6,13,26,0.95);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+}
+.cam-ph-icon {
+  width: 80px; height: 80px;
+  background: rgba(56,189,248,0.06);
+  border: 2px dashed rgba(56,189,248,0.2);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  animation: ph-pulse 2.5s ease-in-out infinite;
+}
+@keyframes ph-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(56,189,248,0.15)}50%{box-shadow:0 0 0 20px rgba(56,189,248,0)} }
+.cam-ph-text { font-size: 13px; color: var(--text2); }
+.cam-ph-hint { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+/* Flash */
+.flash {
+  position: absolute; inset: 0;
+  background: rgba(52,211,153,0.14);
+  z-index: 5; pointer-events: none;
+  border-radius: inherit;
+  animation: flashout 0.7s ease forwards;
+}
+@keyframes flashout { 0%{opacity:1}100%{opacity:0} }
+
+/* Camera controls */
+.cam-controls {
+  display: flex; gap: 10px; margin-top: 12px;
+}
+.ctrl-btn {
+  flex: 1; padding: 10px 14px;
+  border-radius: 12px;
+  font-family: var(--font); font-weight: 600; font-size: 12px;
+  cursor: pointer; border: none;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  transition: all 0.2s; letter-spacing: 0.3px;
+}
+.ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none !important; }
+.ctrl-btn.primary {
+  background: linear-gradient(135deg, var(--accent), #0ea5e9);
+  color: #030712; font-weight: 700;
+  box-shadow: 0 4px 20px rgba(56,189,248,0.2);
+}
+.ctrl-btn.primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(56,189,248,0.35); }
+.ctrl-btn.green-btn {
+  background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3); color: var(--green);
+}
+.ctrl-btn.green-btn:hover:not(:disabled) { background: rgba(52,211,153,0.18); }
+.ctrl-btn.red-btn {
+  background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red);
+}
+.ctrl-btn.red-btn:hover:not(:disabled) { background: rgba(248,113,113,0.18); }
+
+.scan-all-btn {
+  width: 100%; margin-top: 10px; padding: 12px;
+  background: linear-gradient(135deg, rgba(129,140,248,0.15), rgba(56,189,248,0.1));
+  border: 1px solid rgba(129,140,248,0.4);
+  border-radius: 12px;
+  color: #a5b4fc;
+  font-family: var(--font); font-weight: 700; font-size: 12px;
+  cursor: pointer; letter-spacing: 0.5px;
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.scan-all-btn:hover:not(:disabled) { background: linear-gradient(135deg, rgba(129,140,248,0.25), rgba(56,189,248,0.18)); transform: translateY(-1px); }
+.scan-all-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+/* Live period bar */
+.live-period-bar {
+  display: none; margin-top: 10px; padding: 9px 14px;
+  background: rgba(52,211,153,0.06); border: 1px solid rgba(52,211,153,0.2);
+  border-radius: 10px; font-family: var(--mono); font-size: 11px; color: var(--green);
+}
+
+/* Mode banner */
+.mode-banner {
+  display: none; margin-top: 10px; padding: 8px 14px;
+  border-radius: 10px; font-family: var(--mono); font-size: 11px;
+}
+.mode-banner.sim { background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); color: var(--yellow); }
+.mode-banner.ai { background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.3); color: var(--green); }
+
+/* ══ REGISTER FORM ══ */
+.register-card {
+  margin-top: 16px;
+  background: rgba(6,13,26,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 20px;
+}
+.register-card .card-title {
+  font-size: 13px; font-weight: 700; color: var(--accent);
+  margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+.register-card .card-title::before {
+  content: '';
+  width: 3px; height: 14px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+/* Photo area */
+.photo-area {
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px; margin-bottom: 14px;
+  background: rgba(56,189,248,0.03);
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+}
+.photo-ph {
+  width: 64px; height: 64px; flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(56,189,248,0.06);
+  border: 2px dashed rgba(56,189,248,0.25);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+}
+#photo-img {
+  width: 64px; height: 64px; flex-shrink: 0;
+  border-radius: 12px; object-fit: cover;
+  border: 2px solid var(--accent); display: none;
+  box-shadow: 0 0 16px rgba(56,189,248,0.2);
+}
+.photo-info { flex: 1; }
+.photo-info .ph-desc { font-size: 11px; color: var(--text2); line-height: 1.5; margin-bottom: 4px; }
+.pstatus { font-size: 10px; font-family: var(--mono); color: var(--muted); margin-bottom: 8px; }
+.pstatus.ok { color: var(--green); }
+.pstatus.warn { color: var(--yellow); }
+.pstatus.dup { color: var(--red); }
+.photo-btns { display: flex; gap: 7px; }
+.ph-btn {
+  padding: 5px 12px; border-radius: 8px;
+  font-size: 11px; font-weight: 700; font-family: var(--font);
+  cursor: pointer; border: none; transition: all 0.2s;
+}
+.ph-btn.snap {
+  background: linear-gradient(135deg, var(--accent), #0ea5e9);
+  color: #030712;
+}
+.ph-btn.snap:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(56,189,248,0.35); }
+.ph-btn.upload {
+  background: rgba(129,140,248,0.12); border: 1px solid rgba(129,140,248,0.35); color: #a5b4fc;
+}
+.ph-btn.upload:hover { background: rgba(129,140,248,0.2); }
+.ph-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+
+/* Form fields */
+.form-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.form-group { flex: 1; }
+.form-group label {
+  display: block; font-size: 10px; text-transform: uppercase;
+  letter-spacing: 1.2px; color: var(--muted); margin-bottom: 5px;
+}
+.form-group input, .form-group select {
+  width: 100%; padding: 9px 12px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text); font-family: var(--font); font-size: 13px;
+  outline: none; transition: border-color 0.2s;
+}
+.form-group input:focus, .form-group select:focus { border-color: rgba(56,189,248,0.5); background: rgba(56,189,248,0.04); }
+.form-group input::placeholder { color: var(--muted); }
+.form-group select option { background: var(--surface); }
+
+.register-btn {
+  width: 100%; padding: 10px;
+  background: linear-gradient(135deg, var(--accent), #0ea5e9);
+  border: none; border-radius: 10px;
+  color: #030712; font-family: var(--font); font-weight: 700; font-size: 13px;
+  cursor: pointer; transition: all 0.2s;
+  box-shadow: 0 4px 20px rgba(56,189,248,0.2);
+  letter-spacing: 0.3px;
+}
+.register-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 28px rgba(56,189,248,0.35); }
+
+/* Storage info */
+.storage-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 14px; margin-top: 12px;
+  background: rgba(56,189,248,0.03);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  font-size: 11px; font-family: var(--mono); color: var(--muted);
+}
+.storage-row span { color: var(--accent); }
+
+/* System log */
+.log-card {
+  margin-top: 14px;
+  background: rgba(6,13,26,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.log-header {
+  padding: 9px 14px; border-bottom: 1px solid var(--border2);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.log-header .log-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+.log-header .log-clear { font-size: 10px; color: var(--accent); cursor: pointer; font-family: var(--mono); }
+.log-header .log-clear:hover { color: var(--yellow); }
+.log-body {
+  padding: 8px 12px; max-height: 110px; overflow-y: auto;
+  font-family: var(--mono); font-size: 10px;
+}
+.le { padding: 2px 0; color: var(--muted); display: flex; gap: 8px; }
+.le .ts { color: var(--accent); flex-shrink: 0; }
+.le.s .msg { color: var(--green); }
+.le.e .msg { color: var(--red); }
+.le.i .msg { color: var(--text); }
+.le.w .msg { color: var(--yellow); }
+
+/* ══ RIGHT PANEL ══ */
+/* Period selector */
+.period-selector-card {
+  background: rgba(6,13,26,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.day-row { display: flex; align-items: center; gap: 7px; margin-bottom: 14px; flex-wrap: wrap; }
+.day-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-family: var(--mono); flex-shrink: 0; }
+
+.day-btn {
+  padding: 5px 12px; border-radius: 8px;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+  color: var(--text2); font-family: var(--font);
+  transition: all 0.2s;
+}
+.day-btn:hover { border-color: rgba(56,189,248,0.4); color: var(--accent); }
+.day-btn.act {
+  background: rgba(56,189,248,0.12);
+  border-color: rgba(56,189,248,0.45);
+  color: var(--accent);
+  box-shadow: 0 0 12px rgba(56,189,248,0.1);
+}
+
+.period-grid-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); font-family: var(--mono); margin-bottom: 8px; }
+.period-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.per-btn {
+  padding: 8px 4px; border-radius: 10px;
+  font-size: 10px; font-weight: 700; cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+  color: var(--muted); font-family: var(--mono);
+  text-align: center; line-height: 1.3;
+  transition: all 0.2s; position: relative;
+}
+.per-btn:hover { border-color: rgba(56,189,248,0.4); color: var(--text); }
+.per-btn.act {
+  background: rgba(56,189,248,0.1);
+  border-color: rgba(56,189,248,0.5);
+  color: var(--accent);
+  box-shadow: 0 0 16px rgba(56,189,248,0.12);
+}
+.per-btn.has-data { border-color: rgba(52,211,153,0.35); color: var(--green); }
+.per-btn.act.has-data { background: rgba(52,211,153,0.1); }
+.per-btn.live-now { border-color: rgba(52,211,153,0.6) !important; }
+.per-btn.live-now::after {
+  content: '●'; font-size: 6px;
+  position: absolute; top: 3px; right: 4px;
+  color: var(--green); animation: pulse 1s infinite;
+}
+.per-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.period-info-box {
+  margin-top: 12px; padding: 12px 14px;
+  background: rgba(56,189,248,0.05);
+  border: 1px solid rgba(56,189,248,0.15);
+  border-radius: 12px; display: none;
+}
+.period-info-box .pi-subject { font-size: 13px; font-weight: 700; color: var(--accent); }
+.period-info-box .pi-meta { font-size: 10px; color: var(--text2); font-family: var(--mono); margin-top: 3px; }
+.period-info-box .pi-live { font-family: var(--mono); font-size: 10px; margin-top: 7px; }
+
+/* Stat cards */
+.stat-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.stat-card {
+  background: rgba(6,13,26,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 14px 16px;
+  position: relative; overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  border-radius: 2px 2px 0 0;
+}
+.stat-card.p::before { background: linear-gradient(90deg, transparent, var(--green), transparent); }
+.stat-card.a::before { background: linear-gradient(90deg, transparent, var(--red), transparent); }
+.stat-card.t::before { background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.stat-card.r::before { background: linear-gradient(90deg, transparent, var(--yellow), transparent); }
+.sc-glow {
+  position: absolute; bottom: -20px; right: -20px;
+  width: 80px; height: 80px; border-radius: 50%;
+  filter: blur(30px); opacity: 0.15;
+}
+.stat-card.p .sc-glow { background: var(--green); }
+.stat-card.a .sc-glow { background: var(--red); }
+.stat-card.t .sc-glow { background: var(--accent); }
+.stat-card.r .sc-glow { background: var(--yellow); }
+.sc-val {
+  font-family: var(--mono); font-size: 28px; font-weight: 700; line-height: 1;
+  position: relative;
+}
+.stat-card.p .sc-val { color: var(--green); }
+.stat-card.a .sc-val { color: var(--red); }
+.stat-card.t .sc-val { color: var(--accent); }
+.stat-card.r .sc-val { color: var(--yellow); }
+.sc-label {
+  font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px;
+  color: var(--muted); margin-top: 4px; position: relative;
+}
+
+/* Attendance bar */
+.att-bar-card {
+  background: rgba(6,13,26,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.att-bar-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+  font-size: 11px;
+}
+.att-bar-label { color: var(--text2); }
+.att-bar-pct { font-family: var(--mono); color: var(--accent); }
+.track {
+  height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden;
+  position: relative;
+}
+.fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--accent));
+  border-radius: 3px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+.fill::after {
+  content: '';
+  position: absolute; right: 0; top: 0; bottom: 0;
+  width: 20px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3));
+  border-radius: 3px;
+}
+
+/* Student list panel */
+.students-card {
+  background: rgba(6,13,26,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  overflow: hidden;
+}
+.students-header {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border2);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.students-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+.tabs { display: flex; gap: 3px; }
+.tab {
+  padding: 4px 10px; border-radius: 7px;
+  font-size: 11px; font-weight: 600; cursor: pointer;
+  border: none; background: transparent; color: var(--muted);
+  font-family: var(--font); transition: all 0.2s;
+}
+.tab:hover { color: var(--text); }
+.tab.act { background: rgba(56,189,248,0.12); color: var(--accent); }
+
+.slist { max-height: 380px; overflow-y: auto; }
+.sitem {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border2);
+  transition: background 0.15s;
+  animation: slin 0.3s ease;
+}
+@keyframes slin { from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none} }
+.sitem:hover { background: rgba(56,189,248,0.03); }
+.sitem:last-child { border-bottom: none; }
+
+.s-av-img {
+  width: 38px; height: 38px; border-radius: 10px; object-fit: cover;
+  border: 2px solid var(--border); flex-shrink: 0;
+}
+.s-av-img.p { border-color: rgba(52,211,153,0.6); box-shadow: 0 0 10px rgba(52,211,153,0.15); }
+.s-av-img.a { border-color: rgba(248,113,113,0.3); }
+.s-av {
+  width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 700;
+}
+.s-av.p { background: rgba(52,211,153,0.12); color: var(--green); border: 2px solid rgba(52,211,153,0.3); }
+.s-av.a { background: rgba(248,113,113,0.1); color: var(--red); border: 2px solid rgba(248,113,113,0.2); }
+
+.s-info { flex: 1; min-width: 0; }
+.s-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-roll { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 1px; }
+.s-ftag { font-size: 9px; font-family: var(--mono); margin-top: 1px; }
+.s-ftag.yes { color: var(--accent); }
+.s-ftag.no { color: var(--muted); }
+
+.s-right { text-align: right; flex-shrink: 0; }
+.sbadge {
+  display: inline-block; padding: 2px 8px; border-radius: 6px;
+  font-size: 10px; font-weight: 700; font-family: var(--mono);
+}
+.sbadge.p { background: rgba(52,211,153,0.12); color: var(--green); }
+.sbadge.a { background: rgba(248,113,113,0.1); color: var(--red); }
+.tbadge { font-size: 9px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+.mbtn {
+  background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.25);
+  color: var(--accent); padding: 3px 8px; border-radius: 6px;
+  font-size: 10px; cursor: pointer; font-family: var(--font); flex-shrink: 0;
+  transition: all 0.15s;
+}
+.mbtn:hover { background: rgba(56,189,248,0.18); }
+.delbtn {
+  background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.2);
+  color: var(--red); padding: 3px 7px; border-radius: 6px;
+  font-size: 10px; cursor: pointer; font-family: var(--font); flex-shrink: 0;
+  transition: all 0.15s;
+}
+.delbtn:hover { background: rgba(248,113,113,0.15); }
+
+/* Action bar */
+.action-row { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.action-btn {
+  flex: 1; min-width: 80px; padding: 9px 12px;
+  border-radius: 10px;
+  font-family: var(--font); font-weight: 700; font-size: 11px;
+  cursor: pointer; border: none;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.2s;
+}
+.action-btn.green-btn {
+  background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3); color: var(--green);
+}
+.action-btn.violet-btn {
+  background: rgba(129,140,248,0.1); border: 1px solid rgba(129,140,248,0.3); color: #a5b4fc;
+}
+.action-btn.red-btn {
+  background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red);
+}
+.action-btn:hover { filter: brightness(1.2); transform: translateY(-1px); }
+
+.summary-btn {
+  width: 100%; margin-top: 8px; padding: 10px;
+  background: rgba(129,140,248,0.08);
+  border: 1px solid rgba(129,140,248,0.25);
+  border-radius: 12px; color: #a5b4fc;
+  font-family: var(--font); font-weight: 700; font-size: 12px;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.summary-btn:hover { background: rgba(129,140,248,0.15); transform: translateY(-1px); }
+
+/* ══ WEEKLY SUMMARY MODAL ══ */
+#summary-modal {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.88);
+  backdrop-filter: blur(12px);
+  z-index: 900; overflow-y: auto; padding: 24px;
+}
+.summary-inner {
+  max-width: 960px; margin: 0 auto;
+  background: rgba(9,18,32,0.97);
+  border: 1px solid var(--border);
+  border-radius: 24px; padding: 28px;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.7);
+}
+.summary-header {
+  display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;
+}
+.summary-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+.summary-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.summary-close-btn {
+  padding: 8px 18px;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text2);
+  font-family: var(--font); font-weight: 700; font-size: 13px;
+  cursor: pointer; transition: all 0.2s; flex-shrink: 0;
+}
+.summary-close-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ══ TOAST ══ */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: rgba(9,18,32,0.96);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 18px;
+  display: flex; align-items: center; gap: 10px;
+  z-index: 2000; font-size: 13px;
+  transform: translateY(100px); opacity: 0;
+  transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  max-width: 360px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  backdrop-filter: blur(20px);
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-color: rgba(52,211,153,0.4); }
+.toast.error { border-color: rgba(248,113,113,0.4); }
+.toast.info { border-color: rgba(56,189,248,0.4); }
+.toast.warn { border-color: rgba(251,191,36,0.4); }
+.t-icon { font-size: 17px; }
+
+/* ══ CONFIRM MODAL ══ */
+.confirm-card {
+  background: rgba(9,18,32,0.97);
+  border: 1px solid var(--border);
+  border-radius: 20px; padding: 28px;
+  max-width: 380px; width: 100%; text-align: center;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.7);
+}
+.confirm-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; color: var(--red); }
+.confirm-msg { font-size: 13px; color: var(--text2); margin-bottom: 22px; line-height: 1.5; }
+.confirm-btns { display: flex; gap: 10px; }
+.cbtn {
+  flex: 1; padding: 11px; border-radius: 10px;
+  font-family: var(--font); font-weight: 700; font-size: 13px;
+  cursor: pointer; border: none; transition: all 0.2s;
+}
+.cbtn-r { background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.4); color: var(--red); }
+.cbtn-s { background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text); }
+.cbtn-s:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ══ RESPONSIVE ══ */
+@media (max-width: 960px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .stat-chips { display: none; }
+  .login-wrap { flex-direction: column; width: 95%; min-height: auto; }
+  .login-deco { width: 100%; padding: 32px 28px; }
+  .deco-features { display: none; }
+}
+
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.35} }
+</style>
+</head>
+<body>
+
+<!-- Animated background canvas -->
+<canvas id="bg-canvas"></canvas>
+<canvas id="cap-cv" style="display:none"></canvas>
+
+<!-- ══ FORGOT PIN MODAL ══ -->
+<div id="forgot-pin-modal" class="modal-bg">
+  <div class="modal-card blue-border">
+    <div id="fp-default-state">
+      <div class="modal-icon-wrap blue" style="margin-bottom:20px"><span style="font-size:28px">🔐</span></div>
+      <h3 class="modal-title" style="color:var(--accent)">Reset Your PIN</h3>
+      <p class="modal-msg">All student data, face records, and attendance stays safe. Only your login PIN will be cleared.</p>
+      <div class="info-box red" style="margin-bottom:12px">
+        <div class="box-title red">⚠ What gets reset</div>
+        <p>Your 4-digit PIN will be deleted. You'll create a new one on the next screen.</p>
+      </div>
+      <div class="info-box green" style="margin-bottom:20px">
+        <div class="box-title green">✅ What stays intact</div>
+        <p>Students, face data, attendance records — all preserved.</p>
+      </div>
+      <div class="modal-btns">
+        <button class="mbtn-primary red" onclick="doResetPin()">🗑 Reset PIN</button>
+        <button class="mbtn-secondary" onclick="closeForgotPin()">Cancel</button>
+      </div>
+    </div>
+    <div class="fp-success-state" id="fp-success-state">
+      <div class="modal-icon-wrap blue" style="background:rgba(52,211,153,0.12);border-color:rgba(52,211,153,0.3);margin-bottom:20px"><span style="font-size:28px">✅</span></div>
+      <h3 class="modal-title" style="color:var(--green)">PIN Reset!</h3>
+      <p class="modal-msg">Your PIN has been cleared.<br>You'll now create a new one.</p>
+      <button class="mbtn-secondary" style="width:100%;border-color:rgba(52,211,153,0.35);color:var(--green)" onclick="closeForgotPinAndReload()">Create New PIN →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DUPLICATE STUDENT MODAL ══ -->
+<div id="dup-modal" class="modal-bg">
+  <div class="modal-card yellow-border">
+    <div class="modal-icon-wrap yellow" style="animation:dupshake .5s ease"><span style="font-size:30px">⚠️</span></div>
+    <h3 class="modal-title yellow">Already Registered!</h3>
+    <p class="modal-msg">This person appears to be in the system already. Duplicates are blocked to maintain data integrity.</p>
+    <div class="dup-student-row" id="dup-existing-info"></div>
+    <button style="width:100%;padding:12px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.4);border-radius:12px;color:var(--yellow);font-family:var(--font);font-weight:700;font-size:13px;cursor:pointer;transition:all .2s" onmouseover="this.style.background='rgba(251,191,36,0.2)'" onmouseout="this.style.background='rgba(251,191,36,0.1)'" onclick="closeDupModal()">✓ Got it — I'll use a different photo</button>
+  </div>
+</div>
+
+<!-- ══ PERIOD LOCK MODAL ══ -->
+<div id="period-lock-modal" class="modal-bg">
+  <div class="modal-card red-border">
+    <div class="modal-icon-wrap red"><span style="font-size:28px">🔒</span></div>
+    <h3 class="modal-title red">Period Not Active</h3>
+    <p class="modal-msg">Attendance can only be marked during the active period window.</p>
+    <div class="period-badge-pill" id="lpm-period-badge">P1 — Subject</div>
+    <table class="time-table" id="lpm-time-info"></table>
+    <div class="tip-box">
+      <strong>💡 How period lock works</strong>
+      The system auto-selects the current live period. Switch to the correct period, or wait until it begins.
+    </div>
+    <div class="modal-btns">
+      <button class="mbtn-primary yellow" onclick="overridePeriodLock()">⚡ Override — Mark Anyway</button>
+      <button class="mbtn-secondary" onclick="closePeriodLockModal()">← Go Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LOGIN SCREEN ══ -->
+<div id="login-screen">
+  <div class="login-wrap">
+    <!-- Left Deco -->
+    <div class="login-deco">
+      <div class="deco-orb1"></div>
+      <div class="deco-orb2"></div>
+      <div class="deco-top">
+        <div class="deco-icon-wrap">
+          <div class="deco-icon-inner">👁</div>
+          <div class="deco-icon-pulse"></div>
+        </div>
+        <div class="deco-title-wrap">
+          <div class="title-main">Face<span>Attend</span></div>
+          <div class="title-sub">Smart Attendance System</div>
+        </div>
+      </div>
+      <div class="deco-features">
+        <div class="deco-feat"><div class="feat-icon">🔢</div><div class="feat-text">Secure PIN authentication</div></div>
+        <div class="deco-feat"><div class="feat-icon">🧠</div><div class="feat-text">AI face recognition engine</div></div>
+        <div class="deco-feat"><div class="feat-icon">💾</div><div class="feat-text">Auto-saved to localStorage</div></div>
+        <div class="deco-feat"><div class="feat-icon">📊</div><div class="feat-text">CSV export & analytics</div></div>
+        <div class="deco-feat"><div class="feat-icon">🔒</div><div class="feat-text">Live-period attendance lock</div></div>
+      </div>
+      <div class="deco-bottom">
+        <div class="deco-version">
+          <div class="version-dot"></div>
+          <span>v5.2 · Section 4 (N-304)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Form -->
+    <div class="login-form">
+      <div class="login-form-header">
+        <h2>Teacher Login</h2>
+        <p id="pin-subtitle">Enter your 4-digit PIN to continue</p>
+      </div>
+      <div class="pin-wrap">
+        <div id="pin-setup-box"><strong>👋 First time setup — create a PIN</strong>Choose any 4 digits. You'll use this every time you open FaceAttend.</div>
+        <div class="pin-display">
+          <div class="pin-dot" id="pd0"></div>
+          <div class="pin-dot" id="pd1"></div>
+          <div class="pin-dot" id="pd2"></div>
+          <div class="pin-dot" id="pd3"></div>
+        </div>
+        <div id="pin-label">Enter PIN</div>
+        <div class="pin-grid">
+          <button class="pin-key" onclick="pinKey('1')">1</button>
+          <button class="pin-key" onclick="pinKey('2')">2</button>
+          <button class="pin-key" onclick="pinKey('3')">3</button>
+          <button class="pin-key" onclick="pinKey('4')">4</button>
+          <button class="pin-key" onclick="pinKey('5')">5</button>
+          <button class="pin-key" onclick="pinKey('6')">6</button>
+          <button class="pin-key" onclick="pinKey('7')">7</button>
+          <button class="pin-key" onclick="pinKey('8')">8</button>
+          <button class="pin-key" onclick="pinKey('9')">9</button>
+          <button class="pin-key" style="visibility:hidden"></button>
+          <button class="pin-key" onclick="pinKey('0')">0</button>
+          <button class="pin-key del" onclick="pinDel()">⌫</button>
+        </div>
+        <div class="pin-err" id="pin-err"></div>
+        <div class="login-note" id="forgot-pin-link" style="display:none"><a onclick="openForgotPin()">🔑 Forgot your PIN?</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CONFIRM MODAL ══ -->
+<div class="modal-bg confirm-modal-bg" id="cmb">
+  <div class="confirm-card">
+    <h3 class="confirm-title" id="cm-title">Confirm</h3>
+    <p class="confirm-msg" id="cm-msg">Are you sure?</p>
+    <div class="confirm-btns">
+      <button class="cbtn cbtn-r" id="cm-ok">Confirm</button>
+      <button class="cbtn cbtn-s" onclick="closeConfirm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<div id="app">
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-mark">👁</div>
+        <div class="logo-text-wrap">
+          <div class="logo-name">Face<span>Attend</span></div>
+          <div class="logo-tagline">AI Attendance · Section 4</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="save-pill" id="save-chip">💾 Saved</div>
+        <div class="stat-chips">
+          <div class="stat-chip"><div class="val green" id="hpres">0</div><div class="lbl">Present</div></div>
+          <div class="stat-chip"><div class="val red" id="habs">0</div><div class="lbl">Absent</div></div>
+          <div class="stat-chip"><div class="val" id="htot">0</div><div class="lbl">Total</div></div>
+        </div>
+        <div class="user-btn" onclick="doLogout()">
+          <div class="user-avatar">T</div>
+          <div>
+            <div class="user-name">Teacher</div>
+            <div class="user-action">sign out</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div style="max-width:1340px;margin:0 auto;padding:0 24px;">
+    <div class="status-bar">
+      <div class="status-left">
+        <div class="status-dot loading" id="mdot"></div>
+        <span class="status-label" id="mlabel" style="color:var(--yellow)">Initializing models…</span>
+      </div>
+      <div class="live-tag"><div class="live-tag-dot"></div>LIVE</div>
+    </div>
+    <div class="date-bar" id="dbar"></div>
+  </div>
+
+  <div class="main-wrap">
+    <div class="main-grid">
+      <!-- LEFT COLUMN -->
+      <div>
+        <div class="section-label">Camera Feed</div>
+        <div class="cam-card" id="cwrap">
+          <video id="vid" autoplay muted playsinline></video>
+          <canvas id="ov"></canvas>
+          <div class="scan-line" id="sline"></div>
+          <div class="cam-corners">
+            <div class="cc tl"></div><div class="cc tr"></div>
+            <div class="cc bl"></div><div class="cc br"></div>
+          </div>
+          <div class="cam-badge-tl" id="cbadge"><div class="dot"></div><span>OFFLINE</span></div>
+          <div class="cam-badge-tr" id="fbadge">0 faces</div>
+          <div class="cam-period-live" id="period-live-cam"><div class="live-tag-dot"></div><span id="plc-text">Period live</span></div>
+          <div class="cam-period-dead" id="period-dead-cam">🔒 <span id="pdc-text">Period not active</span></div>
+          <div class="cam-placeholder" id="cph">
+            <div class="cam-ph-icon">📷</div>
+            <div class="cam-ph-text">Camera not started</div>
+            <div class="cam-ph-hint">Click Start Camera to begin</div>
+          </div>
+        </div>
+
+        <div class="cam-controls">
+          <button class="ctrl-btn primary" id="bstart" onclick="startCam()">▶ Start</button>
+          <button class="ctrl-btn green-btn" id="brecog" onclick="doRecognition()" disabled>🔍 Recognize</button>
+          <button class="ctrl-btn red-btn" id="bstop" onclick="stopCam()" disabled>■ Stop</button>
+        </div>
+        <button id="brecog-all" class="scan-all-btn" onclick="doRecognitionAllPeriods()" disabled>
+          ⚡ SCAN ONCE → MARK ALL 7 PERIODS
+        </button>
+
+        <div id="live-period-bar" class="live-period-bar">🕐 <span id="live-period-text">Period active now</span></div>
+        <div class="mode-banner" id="mbanner"></div>
+
+        <!-- Register Student -->
+        <div class="register-card">
+          <div class="card-title">Register Student</div>
+          <div class="photo-area">
+            <div class="photo-ph" id="pph">📸</div>
+            <img id="photo-img" alt="">
+            <div class="photo-info">
+              <div class="ph-desc">Clear frontal face photo for recognition</div>
+              <div class="pstatus" id="pstatus">No photo captured</div>
+              <div class="photo-btns">
+                <button class="ph-btn snap" id="bsnap" onclick="snapPhoto()" disabled>📷 Snap</button>
+                <button class="ph-btn upload" onclick="document.getElementById('file-in').click()">⬆ Upload</button>
+              </div>
+            </div>
+          </div>
+          <input type="file" id="file-in" accept="image/*" onchange="uploadPhoto(event)" style="display:none">
+          <div class="form-row">
+            <div class="form-group"><label>Full Name</label><input id="rname" placeholder="Arjun Sharma"></div>
+            <div class="form-group"><label>Roll No.</label><input id="rroll" placeholder="CS2401"></div>
+          </div>
+          <div class="form-row" style="align-items:flex-end">
+            <div class="form-group">
+              <label>Department</label>
+              <select id="rdept">
+                <option>Computer Science</option>
+                <option>Electronics</option>
+                <option>Mechanical</option>
+                <option>Civil</option>
+                <option>Information Technology</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <button class="register-btn" onclick="registerStudent()">Register Student</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="storage-row">
+          <span style="color:var(--muted)">💾 localStorage · <span id="sc">0</span> students · <span id="ss">0 KB</span></span>
+          <span id="sl" style="font-size:10px;color:var(--muted)">Never saved</span>
+        </div>
+
+        <div class="log-card">
+          <div class="log-header">
+            <span class="log-title">System Log</span>
+            <span class="log-clear" onclick="clearLog()">Clear</span>
+          </div>
+          <div class="log-body" id="logb"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div>
+        <div class="section-label">Today's Period</div>
+        <div class="period-selector-card">
+          <div class="day-row">
+            <span class="day-label">Day:</span>
+            <button class="day-btn act" onclick="selectDay('Monday',this)">Mon</button>
+            <button class="day-btn" onclick="selectDay('Tuesday',this)">Tue</button>
+            <button class="day-btn" onclick="selectDay('Wednesday',this)">Wed</button>
+            <button class="day-btn" onclick="selectDay('Thursday',this)">Thu</button>
+            <button class="day-btn" onclick="selectDay('Friday',this)">Fri</button>
+            <button class="day-btn" onclick="selectDay('Saturday',this)">Sat</button>
+          </div>
+          <div class="period-grid-label">Select Period:</div>
+          <div class="period-grid" id="period-btns"></div>
+          <div class="period-info-box" id="active-period-info">
+            <div class="pi-subject" id="api-subject"></div>
+            <div class="pi-meta" id="api-time"></div>
+            <div class="pi-meta" id="api-room"></div>
+            <div class="pi-live" id="api-live-status"></div>
+          </div>
+        </div>
+
+        <div class="stat-cards">
+          <div class="stat-card p"><div class="sc-glow"></div><div class="sc-val" id="spres">0</div><div class="sc-label">Present</div></div>
+          <div class="stat-card a"><div class="sc-glow"></div><div class="sc-val" id="sabs">0</div><div class="sc-label">Absent</div></div>
+          <div class="stat-card t"><div class="sc-glow"></div><div class="sc-val" id="stot">0</div><div class="sc-label">Enrolled</div></div>
+          <div class="stat-card r"><div class="sc-glow"></div><div class="sc-val" id="srate">0%</div><div class="sc-label">Rate</div></div>
+        </div>
+
+        <div class="att-bar-card">
+          <div class="att-bar-header">
+            <span class="att-bar-label" id="rate-label">Period Attendance</span>
+            <span class="att-bar-pct" id="bpct">0%</span>
+          </div>
+          <div class="track"><div class="fill" id="bfill" style="width:0%"></div></div>
+        </div>
+
+        <div class="students-card">
+          <div class="students-header">
+            <div class="students-title" id="list-title">Students</div>
+            <div class="tabs">
+              <button class="tab act" onclick="setFilter('all',this)">All</button>
+              <button class="tab" onclick="setFilter('present',this)">Present</button>
+              <button class="tab" onclick="setFilter('absent',this)">Absent</button>
+            </div>
+          </div>
+          <div class="slist" id="slist"></div>
+        </div>
+
+        <div class="action-row">
+          <button class="action-btn green-btn" onclick="exportCSV()">↓ CSV</button>
+          <button class="action-btn violet-btn" onclick="confirmDo('Reset this period\'s attendance?','↺ Reset Period',resetAll)">↺ Reset Period</button>
+          <button class="action-btn red-btn" onclick="confirmDo('Delete ALL students?','🗑 Clear All',clearAllData)">🗑 Clear</button>
+        </div>
+        <button class="summary-btn" onclick="showSummary()">📊 View Full Weekly Summary</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- WEEKLY SUMMARY MODAL -->
+<div id="summary-modal">
+  <div class="summary-inner">
+    <div class="summary-header">
+      <div>
+        <div class="summary-title">📊 Weekly Attendance Summary</div>
+        <div class="summary-sub">Section 4 (N-304) — All periods</div>
+      </div>
+      <button class="summary-close-btn" onclick="closeSummary()">✕ Close</button>
+    </div>
+    <div id="summary-table" style="overflow-x:auto"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span class="t-icon" id="ticon"></span><div id="tmsg"></div></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// ANIMATED BACKGROUND
+// ══════════════════════════════════════════════════════════
+(function() {
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles = [];
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function createParticle() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.5 + 0.5,
+      alpha: Math.random() * 0.4 + 0.1,
+      color: Math.random() > 0.5 ? '56,189,248' : '129,140,248',
+    };
+  }
+
+  function init() {
+    resize();
+    particles = Array.from({ length: 80 }, createParticle);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw connections
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if (dist < 120) {
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(56,189,248,${0.04 * (1 - dist/120)})`;
+          ctx.lineWidth = 0.5;
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Draw particles
+    particles.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${p.color},${p.alpha})`;
+      ctx.fill();
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  init();
+  draw();
+})();
+
+// ══════════════════════════════════════════════════════════
+// FACEATTEND v5.2 — All original logic preserved
+// ══════════════════════════════════════════════════════════
+
+const LS_KEY   = 'fa_students';
+const LS_META  = 'fa_meta';
+const LS_PIN   = 'fa_pin_hash';
+const LS_TOKEN = 'fa_auth_token';
+
+const Store = {
+  get(k)    { try { return localStorage.getItem(k); }    catch(e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); }        catch(e) {} },
+  del(k)    { try { localStorage.removeItem(k); }        catch(e) {} },
+};
+
+const TODAY_TOKEN = btoa('fa_' + new Date().toDateString());
+
+// ══════════════════════════════════════════════════════════
+//  DUPLICATE DETECTION
+// ══════════════════════════════════════════════════════════
+const DUPLICATE_FACE_THRESHOLD = 0.45;
+let pendingDupOverride = false;
+
+function descriptorDistance(a, b) {
+  if (!a || !b || a.length !== b.length) return 999;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += (a[i] - b[i]) ** 2;
+  return Math.sqrt(sum);
+}
+
+function findDuplicateFace(descriptor) {
+  if (!descriptor) return null;
+  for (const s of students) {
+    if (!s.desc) continue;
+    const dist = descriptorDistance(descriptor, s.desc);
+    if (dist < DUPLICATE_FACE_THRESHOLD) return s;
+  }
+  return null;
+}
+
+function simPhotoFingerprint(photoDataUrl) {
+  if (!photoDataUrl) return null;
+  return photoDataUrl.slice(-200);
+}
+
+function findSimDuplicate(photoDataUrl) {
+  if (!photoDataUrl) return null;
+  const fp = simPhotoFingerprint(photoDataUrl);
+  for (const s of students) {
+    if (!s.photo) continue;
+    if (simPhotoFingerprint(s.photo) === fp) return s;
+  }
+  return null;
+}
+
+function showDupModal(existingStudent) {
+  const info = document.getElementById('dup-existing-info');
+  const av = existingStudent.photo
+    ? `<div class="dup-av-wrap"><img src="${existingStudent.photo}" alt="${existingStudent.name}"></div>`
+    : `<div class="dup-av-wrap"><div class="dup-av">${existingStudent.name[0]}</div></div>`;
+  info.innerHTML = `${av}<div>
+    <div class="dup-name">${existingStudent.name}</div>
+    <div class="dup-meta">${existingStudent.roll} · ID #${existingStudent.id}</div>
+    <div class="dup-dept">${existingStudent.dept}</div>
+  </div>`;
+  document.getElementById('dup-modal').classList.add('show');
+}
+
+function closeDupModal() {
+  document.getElementById('dup-modal').classList.remove('show');
+  clearPhotoArea();
+}
+
+function clearPhotoArea() {
+  pendingPhoto = null; pendingDesc = null;
+  document.getElementById('photo-img').style.display = 'none';
+  document.getElementById('pph').style.display = 'flex';
+  setPStatus('No photo captured', '');
+}
+
+// ══════════════════════════════════════════════════════════
+//  PERIOD LIVE LOCK
+// ══════════════════════════════════════════════════════════
+let periodLockOverrideFn = null;
+
+function isPeriodLive(periodId) {
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const pt = PERIOD_TIMES.find(p => p.id === periodId);
+  if (!pt) return false;
+  return mins >= pt.start && mins < pt.end;
+}
+
+function showPeriodLockModal(periodId, onOverride) {
+  const idx = PERIODS.findIndex(p => p.id === periodId);
+  const slot = (TIMETABLE[currentDay] || [])[idx];
+  const pData = PERIODS[idx];
+  const subName = slot ? slot.sub : periodId;
+
+  document.getElementById('lpm-period-badge').textContent = `${periodId} — ${subName}`;
+
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const pt = PERIOD_TIMES.find(p => p.id === periodId);
+
+  let statusHtml = `<tr><td>Current time</td><td>${now.toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'})}</td></tr>`;
+  if (pt) {
+    const startH = Math.floor(pt.start/60), startM = pt.start%60;
+    const endH   = Math.floor(pt.end/60),   endM   = pt.end%60;
+    const fmt = (h,m) => `${h}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`;
+    const isAfter = nowMins >= pt.end;
+    statusHtml += `
+    <tr><td>Period window</td><td>${fmt(startH,startM)} – ${fmt(endH,endM)}</td></tr>
+    <tr><td>Status</td><td class="${isAfter?'red':'red'}">${isAfter ? '⏰ Period ended' : '⏳ Not started yet'}</td></tr>`;
+    if (!isAfter) {
+      const waitMins = pt.start - nowMins;
+      statusHtml += `<tr><td>Starts in</td><td class="green">${waitMins} min</td></tr>`;
+    }
+  }
+  document.getElementById('lpm-time-info').innerHTML = statusHtml;
+
+  periodLockOverrideFn = onOverride;
+  document.getElementById('period-lock-modal').classList.add('show');
+}
+
+function overridePeriodLock() {
+  document.getElementById('period-lock-modal').classList.remove('show');
+  if (periodLockOverrideFn) periodLockOverrideFn();
+  periodLockOverrideFn = null;
+  log('⚡ Period lock overridden by teacher', 'w');
+  toast('Override: attendance marked outside period window', '⚡', 'warn');
+}
+
+function closePeriodLockModal() {
+  document.getElementById('period-lock-modal').classList.remove('show');
+  periodLockOverrideFn = null;
+}
+
+function updateCamPeriodBadge() {
+  const live = isPeriodLive(currentPeriod);
+  const liveEl = document.getElementById('period-live-cam');
+  const deadEl = document.getElementById('period-dead-cam');
+  const idx = PERIODS.findIndex(p => p.id === currentPeriod);
+  const slot = (TIMETABLE[currentDay] || [])[idx];
+  const sub = slot ? slot.sub : currentPeriod;
+  if (!camRunning) { liveEl.classList.remove('show'); deadEl.classList.remove('show'); return; }
+  if (live) {
+    liveEl.classList.add('show'); deadEl.classList.remove('show');
+    document.getElementById('plc-text').textContent = currentPeriod + ' LIVE — ' + sub;
+  } else {
+    deadEl.classList.add('show'); liveEl.classList.remove('show');
+    document.getElementById('pdc-text').textContent = currentPeriod + ' — Not active';
+  }
+}
+
+function updatePeriodLiveStatus() {
+  const liveEl = document.getElementById('api-live-status');
+  if (!liveEl) return;
+  const live = isPeriodLive(currentPeriod);
+  liveEl.innerHTML = live
+    ? `<span style="color:var(--green)">✅ Period is LIVE — attendance marking enabled</span>`
+    : `<span style="color:var(--red)">🔒 Period not active — camera scan will be blocked</span>`;
+  updateCamPeriodBadge();
+}
+
+// ══════════════════════════════════════════════════════════
+//  FORGOT PIN
+// ══════════════════════════════════════════════════════════
+function openForgotPin() {
+  document.getElementById('fp-default-state').style.display = 'block';
+  document.getElementById('fp-success-state').style.display = 'none';
+  document.getElementById('forgot-pin-modal').classList.add('show');
+}
+function closeForgotPin() { document.getElementById('forgot-pin-modal').classList.remove('show'); }
+function doResetPin() {
+  Store.del(LS_PIN); Store.del(LS_TOKEN);
+  document.getElementById('fp-default-state').style.display = 'none';
+  document.getElementById('fp-success-state').style.display = 'block';
+}
+function closeForgotPinAndReload() {
+  closeForgotPin();
+  pinBuffer = ''; pinFirst = ''; pinModeRef.mode = 'setup';
+  document.getElementById('pin-setup-box').style.display = 'block';
+  document.getElementById('pin-label').textContent = 'Choose a 4-digit PIN';
+  document.getElementById('pin-subtitle').textContent = 'Create a new PIN';
+  document.getElementById('pin-err').textContent = '';
+  document.getElementById('forgot-pin-link').style.display = 'none';
+  updatePinDots();
+}
+
+// ══════════════════════════════════════════════════════════
+//  PIN LOGIN
+// ══════════════════════════════════════════════════════════
+const pinModeRef = { mode: 'login' };
+let pinBuffer = '', pinFirst = '';
+
+window.addEventListener('DOMContentLoaded', function() {
+  if (Store.get(LS_TOKEN) === TODAY_TOKEN) { enterApp(); return; }
+  if (!Store.get(LS_PIN)) {
+    document.getElementById('pin-setup-box').style.display = 'block';
+    document.getElementById('pin-label').textContent = 'Choose a 4-digit PIN';
+    document.getElementById('pin-subtitle').textContent = 'First time setup — create your PIN';
+    pinModeRef.mode = 'setup';
+  } else {
+    document.getElementById('forgot-pin-link').style.display = 'block';
+  }
+});
+
+function pinKey(k) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += k; updatePinDots();
+  if (pinBuffer.length === 4) setTimeout(checkPin, 200);
+}
+function pinDel() { pinBuffer = pinBuffer.slice(0,-1); updatePinDots(); document.getElementById('pin-err').textContent = ''; }
+function updatePinDots() {
+  for (let i=0;i<4;i++) {
+    const d=document.getElementById('pd'+i);
+    d.classList.toggle('filled', i < pinBuffer.length);
+    d.classList.remove('error');
+  }
+}
+async function checkPin() {
+  const mode = pinModeRef.mode;
+  if (mode === 'setup') { pinFirst = pinBuffer; pinBuffer = ''; pinModeRef.mode = 'confirm'; document.getElementById('pin-label').textContent = 'Confirm your PIN'; updatePinDots(); return; }
+  if (mode === 'confirm') {
+    if (pinBuffer === pinFirst) { Store.set(LS_PIN, await hashStr(pinBuffer)); pinModeRef.mode = 'login'; onAuthSuccess('pin'); }
+    else { pinError('PINs do not match — start over'); pinFirst = ''; pinModeRef.mode = 'setup'; document.getElementById('pin-label').textContent = 'Create a 4-digit PIN'; }
+    pinBuffer = ''; updatePinDots(); return;
+  }
+  const savedHash = Store.get(LS_PIN);
+  if (!savedHash) { pinFirst = pinBuffer; pinBuffer = ''; pinModeRef.mode = 'confirm'; document.getElementById('pin-setup-box').style.display = 'block'; document.getElementById('pin-label').textContent = 'Confirm your PIN'; updatePinDots(); return; }
+  if (await hashStr(pinBuffer) === savedHash) { onAuthSuccess('pin'); }
+  else { pinError('Wrong PIN — try again'); }
+  pinBuffer = ''; updatePinDots();
+}
+function pinError(msg) {
+  document.getElementById('pin-err').textContent = msg;
+  for (let i=0;i<4;i++) { const d=document.getElementById('pd'+i); d.classList.add('error'); d.classList.remove('filled'); }
+  setTimeout(()=>{ for(let i=0;i<4;i++) document.getElementById('pd'+i).classList.remove('error','filled'); }, 700);
+}
+async function hashStr(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fa_salt_'+s));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════════════════════
+function onAuthSuccess(method) { Store.set(LS_TOKEN, TODAY_TOKEN); enterApp(); toast('Welcome, Teacher!', '✓', 'success'); log('Logged in via ' + method, 's'); }
+function enterApp() {
+  document.getElementById('login-screen').classList.add('gone');
+  document.getElementById('app').classList.add('show');
+  document.getElementById('app').style.display = 'block';
+  loadFromStorage();
+  const dayBtns = document.querySelectorAll('.day-btn');
+  dayBtns.forEach(b => { if (b.textContent.trim().startsWith(currentDay.slice(0,3))) b.classList.add('act'); else b.classList.remove('act'); });
+  renderPeriodBtns(); updateRecogBtn(); render(); updateStats(); updateStorageInfo();
+  initFaceAPI();
+  setInterval(updatePeriodLiveStatus, 10000);
+}
+function doLogout() {
+  if (!confirm('Sign out?')) return;
+  Store.del(LS_TOKEN); stopCam(); students = [];
+  document.getElementById('login-screen').classList.remove('gone');
+  document.getElementById('app').classList.remove('show');
+  document.getElementById('app').style.display = 'none';
+  pinBuffer = ''; updatePinDots();
+  if (Store.get(LS_PIN)) document.getElementById('forgot-pin-link').style.display = 'block';
+}
+
+// ══════════════════════════════════════════════════════════
+//  PERSISTENCE
+// ══════════════════════════════════════════════════════════
+let saveTimer = null;
+function saveToStorage() {
+  setSaveChip('saving'); clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const data = students.map(s => ({ ...s, desc: s.desc ? Array.from(s.desc) : null }));
+      Store.set(LS_KEY, JSON.stringify(data));
+      Store.set(LS_META, JSON.stringify({ saved: new Date().toISOString(), nextId }));
+      setSaveChip('saved'); updateStorageInfo(); log('Saved ✓', 's');
+    } catch(e) { log('Save failed: ' + e.message, 'e'); toast('Save failed!', '⚠️', 'warn'); }
+  }, 400);
+}
+function loadFromStorage() {
+  try {
+    const raw = Store.get(LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      students = parsed.map(s => ({ ...s, attendance: s.attendance || {}, desc: s.desc ? new Float32Array(s.desc) : null }));
+      const meta = JSON.parse(Store.get(LS_META) || '{}');
+      if (meta.nextId > nextId) nextId = meta.nextId;
+      log('Loaded ' + students.length + ' students', 's');
+    } else { seedStudents(); }
+  } catch(e) { seedStudents(); }
+}
+function updateStorageInfo() {
+  try {
+    const raw = Store.get(LS_KEY) || '';
+    const kb = (new Blob([raw]).size / 1024).toFixed(1);
+    const meta = JSON.parse(Store.get(LS_META) || '{}');
+    document.getElementById('sc').textContent = students.length;
+    document.getElementById('ss').textContent = kb + ' KB';
+    if (meta.saved) document.getElementById('sl').textContent = 'Saved ' + new Date(meta.saved).toLocaleTimeString();
+  } catch(e) {}
+}
+window.addEventListener('beforeunload', () => {
+  clearTimeout(saveTimer);
+  try {
+    const data = students.map(s => ({ ...s, desc: s.desc ? Array.from(s.desc) : null }));
+    Store.set(LS_KEY, JSON.stringify(data));
+    Store.set(LS_META, JSON.stringify({ saved: new Date().toISOString(), nextId }));
+  } catch(e) {}
+});
+
+// ══════════════════════════════════════════════════════════
+//  FACE API
+// ══════════════════════════════════════════════════════════
+const MODEL_URLS = [
+  'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights',
+  'https://vladmandic.github.io/face-api/model',
+];
+const THRESHOLD = 0.5;
+let faceReady = false, simMode = false;
+
+async function initFaceAPI() {
+  setStatus('loading', 'Loading AI models…');
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js');
+    for (const url of MODEL_URLS) {
+      try {
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(url),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(url),
+          faceapi.nets.faceRecognitionNet.loadFromUri(url),
+        ]);
+        faceReady = true; simMode = false;
+        setStatus('ok', 'Face recognition AI ready ✓');
+        showBanner('ai', '🧠 AI Mode active');
+        document.getElementById('bsnap').disabled = false;
+        return;
+      } catch(e) { log('Model source failed: ' + url, 'w'); }
+    }
+    throw new Error('All sources failed');
+  } catch(e) {
+    simMode = true; faceReady = false;
+    setStatus('fail', 'Simulation mode');
+    showBanner('sim', '⚠ Simulation Mode — demo matching');
+    document.getElementById('bsnap').disabled = false;
+  }
+}
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (typeof faceapi !== 'undefined') return res();
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error('Script failed'));
+    document.head.appendChild(s);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  TIMETABLE
+// ══════════════════════════════════════════════════════════
+const PERIODS = [
+  { id:'P1', label:'P1', time:'8:15-9:05',   slot:'B' },
+  { id:'P2', label:'P2', time:'9:05-9:55',   slot:'C' },
+  { id:'P3', label:'P3', time:'10:10-11:00', slot:'E' },
+  { id:'P4', label:'P4', time:'11:00-11:50', slot:'F' },
+  { id:'P5', label:'P5', time:'11:50-12:40', slot:'G' },
+  { id:'P6', label:'P6', time:'1:40-2:30',   slot:'I' },
+  { id:'P7', label:'P7', time:'2:30-3:20',   slot:'J' },
+];
+const TIMETABLE = {
+  Monday:    [{sub:'P&S [lab]',room:'N-215',type:'lab'},{sub:'OS [L]',room:'N-318',type:'lecture'},null,{sub:'OS [L]',room:'N-215',type:'lecture'},{sub:'DW [L]',room:'N-215',type:'lecture'},{sub:'COA [L]',room:'N-314A',type:'lecture'},{sub:'DAA [L]',room:'N-314A',type:'lecture'}],
+  Tuesday:   [{sub:'DAA',room:'N-318',type:'lecture'},{sub:'DAA [L]',room:'N-318',type:'lecture'},{sub:'UHV [lab]',room:'N-318',type:'lab'},{sub:'DW [T]',room:'N-318',type:'tutorial'},{sub:'DAA [L]',room:'N-314',type:'lecture'},{sub:'FSD [T]',room:'N-314',type:'tutorial'},{sub:'P&S [L]',room:'N-307',type:'lecture'}],
+  Wednesday: [{sub:'FP [lab]',room:'N-318',type:'lab'},{sub:'DAA [L]',room:'N-318',type:'lecture'},{sub:'COA [T]',room:'N-314',type:'tutorial'},{sub:'Training',room:'—',type:'training'},{sub:'Training',room:'—',type:'training'},{sub:'COA [L]',room:'N-307',type:'lecture'},{sub:'DAA [L]',room:'N-307',type:'lecture'}],
+  Thursday:  [{sub:'OS [L]',room:'N-318',type:'lecture'},{sub:'DAA [L]',room:'N-318',type:'lecture'},{sub:'OS [L]',room:'N-215',type:'lecture'},{sub:'DW [L]',room:'N-215',type:'lecture'},{sub:'OS [L]',room:'N-215',type:'lecture'},{sub:'DW [T]',room:'N-519',type:'tutorial'},{sub:'P&S [L]',room:'N-519',type:'lecture'}],
+  Friday:    [{sub:'COA [L]',room:'N-208',type:'lecture'},{sub:'DAA [L]',room:'N-208',type:'lecture'},{sub:'P&S [L]',room:'N-L',type:'lecture'},{sub:'FSD [lab]',room:'N-L',type:'lab'},{sub:'OS [L]',room:'N-L',type:'lecture'},{sub:'OS [lab]',room:'N-511',type:'lab'},{sub:'P&S [L]',room:'N-519',type:'lecture'}],
+  Saturday:  Array(7).fill({sub:'Training',room:'—',type:'training'}),
+};
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+let currentDay = DAYS[Math.min(new Date().getDay()-1, 5)] || 'Monday';
+let currentPeriod = 'P1';
+
+function selectDay(day, el) {
+  currentDay = day;
+  document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('act'));
+  el.classList.add('act');
+  renderPeriodBtns(); updateRecogBtn(); render(); updateStats(); updatePeriodLiveStatus();
+}
+function selectPeriod(pid, el) {
+  currentPeriod = pid;
+  document.querySelectorAll('.per-btn').forEach(b => b.classList.remove('act'));
+  el.classList.add('act');
+  updatePeriodInfo(); updateRecogBtn(); render(); updateStats(); updatePeriodLiveStatus();
+}
+function updateRecogBtn() {
+  const idx  = PERIODS.findIndex(p => p.id === currentPeriod);
+  const slot = (TIMETABLE[currentDay] || [])[idx];
+  const sub  = slot ? slot.sub : currentPeriod;
+  const btn  = document.getElementById('brecog');
+  if (btn) {
+    const live = isPeriodLive(currentPeriod);
+    btn.textContent = (live ? '🟢' : '🔒') + ' ' + currentPeriod + ' — ' + sub;
+  }
+}
+function renderPeriodBtns() {
+  const container = document.getElementById('period-btns');
+  const dayTT = TIMETABLE[currentDay] || [];
+  container.innerHTML = PERIODS.map((p, i) => {
+    const slot = dayTT[i];
+    const hasData = students.some(s => periodPresent(s, currentDay, p.id));
+    const isLive  = isPeriodLive(p.id);
+    const label = slot ? slot.sub.split('[')[0].trim() : '—';
+    return `<button class="per-btn${p.id===currentPeriod?' act':''}${hasData?' has-data':''}${isLive?' live-now':''}"
+      onclick="selectPeriod('${p.id}',this)" title="${isLive?'🟢 LIVE NOW':''}">
+      <div style="font-size:9px;opacity:.7">${p.label}${isLive?' 🟢':''}</div>
+      <div style="font-size:10px;font-weight:700">${label}</div>
+      <div style="font-size:8px;opacity:.6">${p.time.split('-')[0]}</div>
+    </button>`;
+  }).join('');
+  updatePeriodInfo();
+}
+function updatePeriodInfo() {
+  const idx   = PERIODS.findIndex(p => p.id === currentPeriod);
+  const slot  = (TIMETABLE[currentDay] || [])[idx];
+  const info  = document.getElementById('active-period-info');
+  const pData = PERIODS[idx];
+  if (slot && pData) {
+    info.style.display = 'block';
+    document.getElementById('api-subject').textContent = slot.sub;
+    document.getElementById('api-time').textContent    = `⏰ ${pData.time}  ·  ${currentDay}`;
+    document.getElementById('api-room').textContent    = `📍 ${slot.room}  ·  Type: ${slot.type}`;
+    document.getElementById('list-title').textContent  = `${slot.sub} — ${currentDay} ${pData.id}`;
+    document.getElementById('rate-label').textContent  = `${pData.id} Attendance`;
+  } else {
+    info.style.display = 'none';
+    document.getElementById('list-title').textContent = 'Students';
+  }
+  updatePeriodLiveStatus();
+}
+function periodKey(day, pid) { return `${day}_${pid}`; }
+function periodPresent(s, day, pid) { return !!(s.attendance && s.attendance[periodKey(day, pid)]); }
+function markPeriod(s, day, pid, present) {
+  if (!s.attendance) s.attendance = {};
+  const k = periodKey(day, pid);
+  if (present) s.attendance[k] = ts();
+  else delete s.attendance[k];
+}
+
+// ══════════════════════════════════════════════════════════
+//  STATE & SEED
+// ══════════════════════════════════════════════════════════
+let students = [], stream = null, camRunning = false, detInterval = null, recognizing = false;
+let filter = 'all', pendingPhoto = null, pendingDesc = null, nextId = 100;
+
+function seedStudents() {
+  [
+    { name:'Priya Reddy',    roll:'21FB04001' },
+    { name:'Ravi Kumar',     roll:'21FB04002' },
+    { name:'Ananya Rao',     roll:'21FB04003' },
+    { name:'Sai Teja',       roll:'21FB04004' },
+    { name:'Deepika Singh',  roll:'21FB04005' },
+    { name:'Vikram Nair',    roll:'21FB04006' },
+  ].forEach(d => students.push({ id: nextId++, ...d, dept:'Computer Science', attendance:{}, photo:null, desc:null }));
+  saveToStorage(); log('Demo students loaded', 'i');
+}
+
+// ══════════════════════════════════════════════════════════
+//  CAMERA
+// ══════════════════════════════════════════════════════════
+async function startCam() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ideal:1280}, height:{ideal:720} } });
+    const vid = document.getElementById('vid');
+    vid.srcObject = stream;
+    await new Promise(r => vid.onloadedmetadata = r);
+    const ov = document.getElementById('ov');
+    ov.width = vid.videoWidth; ov.height = vid.videoHeight;
+    document.getElementById('cph').style.display = 'none';
+    const badge = document.getElementById('cbadge');
+    badge.innerHTML = '<div class="dot"></div><span>LIVE</span>';
+    badge.className = 'cam-badge-tl on';
+    document.getElementById('sline').classList.add('on');
+    document.getElementById('bstart').disabled = true;
+    document.getElementById('brecog').disabled = false;
+    document.getElementById('bstop').disabled = false;
+    document.getElementById('brecog-all').disabled = false;
+    updateLivePeriodBar(); updateCamPeriodBadge();
+    camRunning = true; startPreview();
+    log('Camera started ✓', 's'); toast('Camera live!', '📷', 'info');
+  } catch(e) { log('Camera error: ' + e.message, 'e'); toast('Camera access denied.', '❌', 'error'); }
+}
+function stopCam() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  camRunning = false; clearInterval(detInterval);
+  document.getElementById('vid').srcObject = null;
+  document.getElementById('cph').style.display = 'flex';
+  const badge = document.getElementById('cbadge');
+  badge.innerHTML = '<div class="dot"></div><span>OFFLINE</span>';
+  badge.className = 'cam-badge-tl';
+  document.getElementById('sline').classList.remove('on');
+  document.getElementById('bstart').disabled = false;
+  document.getElementById('brecog').disabled = true;
+  document.getElementById('bstop').disabled = true;
+  document.getElementById('brecog-all').disabled = true;
+  document.getElementById('fbadge').textContent = '0 faces';
+  document.getElementById('period-live-cam').classList.remove('show');
+  document.getElementById('period-dead-cam').classList.remove('show');
+  clearOv(); log('Camera stopped', 'i');
+}
+function startPreview() {
+  clearInterval(detInterval);
+  detInterval = setInterval(async () => {
+    if (!camRunning || recognizing) return;
+    if (faceReady && !simMode) {
+      try {
+        const dets = await faceapi.detectAllFaces(document.getElementById('vid'), new faceapi.TinyFaceDetectorOptions({ inputSize:320, scoreThreshold:0.4 }));
+        clearOv();
+        document.getElementById('fbadge').textContent = dets.length + ' face' + (dets.length !== 1 ? 's' : '');
+        drawBoxes(dets.map(d => d.box));
+      } catch(e) {}
+    } else {
+      const ctx = ovCtx(); clearOv();
+      const vid = document.getElementById('vid');
+      const w = vid.videoWidth || 640, h = vid.videoHeight || 480;
+      document.getElementById('fbadge').textContent = '1 face (sim)';
+      drawSimBox(ctx, w/2-80, h/2-100, 160, 190, 'SCANNING…', '#38bdf8');
+    }
+  }, 600);
+}
+function ovCtx() { return document.getElementById('ov').getContext('2d'); }
+function clearOv() { const c = document.getElementById('ov'); c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+function drawBoxes(boxes) {
+  const ctx = ovCtx();
+  boxes.forEach((box, i) => {
+    const { x, y, width:w, height:h } = box;
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(56,189,248,.05)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(3,7,18,.85)'; ctx.fillRect(x, y-20, 110, 18);
+    ctx.fillStyle = '#38bdf8'; ctx.font = '10px JetBrains Mono'; ctx.fillText('SCAN #' + (i+1), x+4, y-6);
+  });
+}
+function drawSimBox(ctx, x, y, w, h, label, color) {
+  ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(56,189,248,.05)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(3,7,18,.9)'; ctx.fillRect(x, y-20, label.length*6.5+10, 18);
+  ctx.fillStyle = color; ctx.font = '10px JetBrains Mono'; ctx.fillText(label, x+4, y-6);
+  const cs=10; ctx.strokeStyle=color; ctx.lineWidth=2;
+  [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+    ctx.beginPath();ctx.moveTo(cx+dx*cs,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+dy*cs);ctx.stroke();
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  LIVE PERIOD
+// ══════════════════════════════════════════════════════════
+function timeToMin(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+const PERIOD_TIMES = [
+  { id:'P1', start: timeToMin('8:15'),  end: timeToMin('9:05')  },
+  { id:'P2', start: timeToMin('9:05'),  end: timeToMin('9:55')  },
+  { id:'P3', start: timeToMin('10:10'), end: timeToMin('11:00') },
+  { id:'P4', start: timeToMin('11:00'), end: timeToMin('11:50') },
+  { id:'P5', start: timeToMin('11:50'), end: timeToMin('12:40') },
+  { id:'P6', start: timeToMin('13:40'), end: timeToMin('14:30') },
+  { id:'P7', start: timeToMin('14:30'), end: timeToMin('15:20') },
+];
+function getCurrentPeriodFromTime() {
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  return PERIOD_TIMES.find(p => mins >= p.start && mins < p.end) || null;
+}
+function updateLivePeriodBar() {
+  const cur = getCurrentPeriodFromTime();
+  const bar = document.getElementById('live-period-bar');
+  const txt = document.getElementById('live-period-text');
+  if (!bar || !txt) return;
+  if (cur) {
+    const idx  = PERIODS.findIndex(p => p.id === cur.id);
+    const slot = (TIMETABLE[currentDay] || [])[idx];
+    bar.style.display = 'block';
+    txt.textContent = 'Current: ' + cur.id + (slot ? ' — ' + slot.sub : '') + ' (auto-selected)';
+    if (currentPeriod !== cur.id) {
+      currentPeriod = cur.id; renderPeriodBtns(); updatePeriodInfo(); updateRecogBtn(); render(); updateStats();
+    }
+  } else {
+    bar.style.display = 'none';
+  }
+}
+setInterval(() => { updateLivePeriodBar(); renderPeriodBtns(); updateRecogBtn(); }, 30000);
+
+// ══════════════════════════════════════════════════════════
+//  RECOGNITION
+// ══════════════════════════════════════════════════════════
+function doRecognition() {
+  if (!camRunning) { toast('Start camera first!', '⚠️', 'error'); return; }
+  if (!isPeriodLive(currentPeriod)) {
+    showPeriodLockModal(currentPeriod, () => _doRecognitionActual());
+    return;
+  }
+  _doRecognitionActual();
+}
+
+async function _doRecognitionActual() {
+  if (simMode || !faceReady) { runSimRecognition(); return; }
+  const enrolled = students.filter(s => s.desc);
+  if (!enrolled.length) { toast('No students with face data!', '⚠️', 'warn'); return; }
+  recognizing = true;
+  document.getElementById('brecog').disabled = true;
+  document.getElementById('brecog').textContent = '⏳ Scanning…';
+  clearOv();
+  try {
+    const vid = document.getElementById('vid');
+    const dets = await faceapi.detectAllFaces(vid, new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.4 }))
+      .withFaceLandmarks(true).withFaceDescriptors();
+    if (!dets.length) { toast('No faces detected.', '⚠️', 'warn'); doneScan(); return; }
+    const labeled = enrolled.map(s => new faceapi.LabeledFaceDescriptors(String(s.id), [s.desc]));
+    const matcher = new faceapi.FaceMatcher(labeled, THRESHOLD);
+    const ctx = ovCtx(); let marked = 0;
+    dets.forEach(det => {
+      const { x, y, width:w, height:h } = det.detection.box;
+      const match = matcher.findBestMatch(det.descriptor);
+      const known = match.label !== 'unknown';
+      const student = known ? students.find(s => String(s.id) === match.label) : null;
+      const conf = known ? Math.round((1-match.distance)*100) : 0;
+      ctx.strokeStyle = known ? '#34d399' : '#f87171'; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = known ? 'rgba(52,211,153,.06)' : 'rgba(248,113,113,.06)'; ctx.fillRect(x, y, w, h);
+      const lbl = (student ? student.name : 'Unknown') + (known ? ' ' + conf + '%' : '');
+      const lw = ctx.measureText(lbl).width + 14;
+      ctx.fillStyle = known ? 'rgba(0,12,6,.92)' : 'rgba(12,0,4,.92)'; ctx.fillRect(x, y-22, Math.max(lw,80), 20);
+      ctx.fillStyle = known ? '#34d399' : '#f87171'; ctx.font = 'bold 10px JetBrains Mono'; ctx.fillText(lbl, x+5, y-8);
+      const cs=12; ctx.strokeStyle=known?'#34d399':'#f87171'; ctx.lineWidth=2;
+      [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+        ctx.beginPath();ctx.moveTo(cx+dx*cs,cy);ctx.lineTo(cx,cy);ctx.lineTo(cx,cy+dy*cs);ctx.stroke();
+      });
+      if (student && !periodPresent(student, currentDay, currentPeriod)) {
+        markPeriod(student, currentDay, currentPeriod, true); marked++;
+        log('✓ ' + student.name + ' ' + conf + '% — ' + currentPeriod, 's');
+      } else if (student) { log(student.name + ' already marked this period', 'i'); }
+      else { log('Unknown face', 'w'); }
+    });
+    document.getElementById('fbadge').textContent = dets.length + ' face' + (dets.length!==1?'s':'');
+    render(); updateStats(); saveToStorage(); renderPeriodBtns();
+    if (marked) { flashCam(); toast(marked + ' student(s) marked for ' + currentDay + ' ' + currentPeriod + '!', '✅', 'success'); }
+    else toast('No new matches for this period.', 'ℹ️', 'info');
+  } catch(e) { log('Recognition error: ' + e.message, 'e'); toast('Recognition failed.', '❌', 'error'); }
+  doneScan();
+}
+
+function doRecognitionAllPeriods() {
+  if (!camRunning) { toast('Start camera first!', '⚠️', 'error'); return; }
+  const livePeriod = getCurrentPeriodFromTime();
+  if (!livePeriod) {
+    showPeriodLockModal(currentPeriod, () => _doRecognitionAllActual());
+    return;
+  }
+  _doRecognitionAllActual();
+}
+
+async function _doRecognitionAllActual() {
+  const btn = document.getElementById('brecog-all');
+  btn.disabled = true; btn.textContent = '⏳ Scanning all periods…';
+  if (simMode || !faceReady) { runSimRecognitionAll(); return; }
+  const enrolled = students.filter(s => s.desc);
+  if (!enrolled.length) { toast('No students with face data!', '⚠️', 'warn'); btn.disabled = false; btn.textContent = '⚡ SCAN ONCE → MARK ALL 7 PERIODS'; return; }
+  clearOv();
+  try {
+    const vid = document.getElementById('vid');
+    const dets = await faceapi.detectAllFaces(vid, new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.4 }))
+      .withFaceLandmarks(true).withFaceDescriptors();
+    if (!dets.length) { toast('No faces detected.', '⚠️', 'warn'); btn.disabled = false; btn.textContent = '⚡ SCAN ONCE → MARK ALL 7 PERIODS'; return; }
+    const labeled = enrolled.map(s => new faceapi.LabeledFaceDescriptors(String(s.id), [s.desc]));
+    const matcher = new faceapi.FaceMatcher(labeled, THRESHOLD);
+    const ctx = ovCtx(); let markedStudents = [];
+    dets.forEach(det => {
+      const { x, y, width:w, height:h } = det.detection.box;
+      const match = matcher.findBestMatch(det.descriptor);
+      const known = match.label !== 'unknown';
+      const student = known ? students.find(s => String(s.id) === match.label) : null;
+      const conf = known ? Math.round((1 - match.distance) * 100) : 0;
+      ctx.strokeStyle = known ? '#34d399' : '#f87171'; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = known ? 'rgba(52,211,153,.06)' : 'rgba(248,113,113,.06)'; ctx.fillRect(x, y, w, h);
+      const lbl = (student ? student.name : 'Unknown') + (known ? ' ' + conf + '%' : '');
+      ctx.fillStyle = known ? 'rgba(0,12,6,.92)' : 'rgba(12,0,4,.92)'; ctx.fillRect(x, y-22, 160, 20);
+      ctx.fillStyle = known ? '#34d399' : '#f87171'; ctx.font = 'bold 10px JetBrains Mono'; ctx.fillText(lbl, x+5, y-8);
+      if (student) {
+        PERIODS.forEach(p => markPeriod(student, currentDay, p.id, true));
+        markedStudents.push(student.name);
+        log('✓ ' + student.name + ' ' + conf + '% → ALL 7 periods marked PRESENT', 's');
+      }
+    });
+    render(); updateStats(); saveToStorage(); renderPeriodBtns(); flashCam();
+    if (markedStudents.length) toast(markedStudents.length + ' student(s) marked for ALL 7 periods!', '⚡', 'success');
+    else toast('No known faces matched.', 'ℹ️', 'info');
+  } catch(e) { log('Recognition error: ' + e.message, 'e'); toast('Recognition failed.', '❌', 'error'); }
+  btn.disabled = false; btn.textContent = '⚡ SCAN ONCE → MARK ALL 7 PERIODS';
+}
+
+function doneScan() {
+  recognizing = false;
+  document.getElementById('brecog').disabled = false;
+  updateRecogBtn();
+}
+
+function runSimRecognition() {
+  recognizing = true; document.getElementById('brecog').disabled = true;
+  document.getElementById('brecog').textContent = '⏳ Scanning…';
+  const ctx = ovCtx(); clearOv();
+  const vid = document.getElementById('vid'), W=vid.videoWidth||640, H=vid.videoHeight||480;
+  const candidates = students.filter(s => s.photo && !periodPresent(s, currentDay, currentPeriod));
+  const toMark = candidates.slice(0, 1);
+  if (!toMark.length) {
+    drawSimBox(ctx, W/2-80, H/2-100, 160, 190, 'Unknown', '#f87171');
+    toast('No candidates.', 'ℹ️', 'info'); setTimeout(doneScan, 800); return;
+  }
+  toMark.forEach((s, i) => {
+    drawSimBox(ctx, W/2-80+i*40, H/2-100, 160, 190, s.name + ' 87%', '#34d399');
+    markPeriod(s, currentDay, currentPeriod, true);
+    log('[SIM] ' + s.name + ' PRESENT — ' + currentDay + ' ' + currentPeriod, 's');
+  });
+  document.getElementById('fbadge').textContent = toMark.length + ' face (sim)';
+  render(); updateStats(); saveToStorage(); renderPeriodBtns(); flashCam();
+  toast('[SIM] ' + toMark.length + ' student(s) marked — ' + currentDay + ' ' + currentPeriod, '✅', 'success');
+  setTimeout(doneScan, 800);
+}
+
+function runSimRecognitionAll() {
+  const ctx = ovCtx(); clearOv();
+  const vid = document.getElementById('vid'), W = vid.videoWidth||640, H = vid.videoHeight||480;
+  const candidates = students.filter(s => s.photo);
+  if (!candidates.length) {
+    toast('No students with photos for simulation.', '⚠️', 'warn');
+    document.getElementById('brecog-all').disabled = false;
+    document.getElementById('brecog-all').textContent = '⚡ SCAN ONCE → MARK ALL 7 PERIODS';
+    return;
+  }
+  const toMark = candidates.slice(0, 2);
+  toMark.forEach((s, i) => {
+    drawSimBox(ctx, W/2-120+i*130, H/2-100, 120, 160, s.name + ' 91%', '#34d399');
+    PERIODS.forEach(p => markPeriod(s, currentDay, p.id, true));
+    log('[SIM] ' + s.name + ' → ALL 7 periods PRESENT (' + currentDay + ')', 's');
+  });
+  document.getElementById('fbadge').textContent = toMark.length + ' face(s) (sim)';
+  render(); updateStats(); saveToStorage(); renderPeriodBtns(); flashCam();
+  toast('[SIM] ' + toMark.length + ' student(s) marked for ALL 7 periods!', '⚡', 'success');
+  setTimeout(() => {
+    document.getElementById('brecog-all').disabled = false;
+    document.getElementById('brecog-all').textContent = '⚡ SCAN ONCE → MARK ALL 7 PERIODS';
+  }, 800);
+}
+
+function flashCam() {
+  const w = document.getElementById('cwrap');
+  const f = document.createElement('div'); f.className = 'flash';
+  w.appendChild(f); setTimeout(() => f.remove(), 800);
+}
+
+// ══════════════════════════════════════════════════════════
+//  PHOTO — with Duplicate Face Check
+// ══════════════════════════════════════════════════════════
+function snapPhoto() {
+  if (!camRunning) { toast('Start camera first!', '⚠️', 'error'); return; }
+  const vid = document.getElementById('vid');
+  const c = document.getElementById('cap-cv'); c.width = vid.videoWidth; c.height = vid.videoHeight;
+  c.getContext('2d').drawImage(vid, 0, 0);
+  const url = c.toDataURL('image/jpeg', 0.9);
+  processPhoto(url, 'snapped');
+}
+function uploadPhoto(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader(); r.onload = ev => processPhoto(ev.target.result, file.name);
+  r.readAsDataURL(file); e.target.value = '';
+}
+function processPhoto(url, src) {
+  if (simMode || !faceReady) {
+    const dup = findSimDuplicate(url);
+    if (dup) { showDupModal(dup); log('⛔ Duplicate photo detected — ' + dup.name, 'e'); return; }
+  }
+  pendingPhoto = url; pendingDesc = null;
+  const img = document.getElementById('photo-img'); img.src = url; img.style.display = 'block';
+  document.getElementById('pph').style.display = 'none';
+  setPStatus('Analyzing…', '');
+  if (faceReady && !simMode) extractDescriptor(url);
+  else setPStatus('✓ Photo saved (sim mode)', 'ok');
+}
+async function extractDescriptor(url) {
+  try {
+    const img = await faceapi.fetchImage(url);
+    const det = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize:416, scoreThreshold:0.35 }))
+      .withFaceLandmarks(true).withFaceDescriptor();
+    if (det) {
+      const dup = findDuplicateFace(det.descriptor);
+      if (dup) {
+        clearPhotoArea(); showDupModal(dup);
+        log('⛔ Duplicate face detected — matches ' + dup.name + ' (dist: ' + descriptorDistance(det.descriptor, dup.desc).toFixed(3) + ')', 'e');
+        return;
+      }
+      pendingDesc = det.descriptor; setPStatus('✓ Face encoded — unique person', 'ok');
+      log('Face encoded ✓ — no duplicate found', 's');
+    } else { setPStatus('⚠ No face detected', 'warn'); toast('No face in photo.', '⚠️', 'warn'); }
+  } catch(e) { setPStatus('⚠ Failed: ' + e.message, 'warn'); }
+}
+function setPStatus(msg, cls) {
+  const el = document.getElementById('pstatus');
+  el.textContent = msg; el.className = 'pstatus' + (cls ? ' ' + cls : '');
+}
+
+// ══════════════════════════════════════════════════════════
+//  REGISTER / MANAGE
+// ══════════════════════════════════════════════════════════
+function registerStudent() {
+  const name = document.getElementById('rname').value.trim();
+  const roll = document.getElementById('rroll').value.trim();
+  const dept = document.getElementById('rdept').value;
+  if (!name || !roll) { toast('Enter name and roll number.', '⚠️', 'error'); return; }
+  if (students.find(s => s.roll === roll)) { toast('Roll number already exists!', '❌', 'error'); return; }
+  if (!pendingPhoto) { toast('Capture a photo first!', '⚠️', 'warn'); return; }
+  if (!simMode && faceReady && !pendingDesc) { toast('No face in photo.', '⚠️', 'warn'); return; }
+  if (faceReady && !simMode && pendingDesc) {
+    const dup = findDuplicateFace(pendingDesc);
+    if (dup) { showDupModal(dup); log('⛔ Duplicate blocked at register — ' + dup.name, 'e'); return; }
+  }
+  students.push({ id: nextId++, name, roll, dept, attendance:{}, photo:pendingPhoto, desc:pendingDesc });
+  document.getElementById('rname').value = '';
+  document.getElementById('rroll').value = '';
+  clearPhotoArea();
+  render(); updateStats(); saveToStorage();
+  toast(name + ' registered!', '🎓', 'success');
+  log('Registered: ' + name + ' (' + roll + ')', 's');
+}
+function deleteStudent(id) {
+  const s = students.find(x => x.id === id); if (!s) return;
+  confirmDo('Remove "' + s.name + '" permanently?', '🗑 Delete', () => {
+    students = students.filter(x => x.id !== id);
+    render(); updateStats(); saveToStorage();
+    toast(s.name + ' removed.', '🗑', 'info');
+  });
+}
+function resetAll() {
+  students.forEach(s => markPeriod(s, currentDay, currentPeriod, false));
+  render(); updateStats(); saveToStorage(); renderPeriodBtns();
+  toast('Period attendance reset.', '↺', 'info'); log('Reset ' + currentDay + ' ' + currentPeriod, 'i');
+}
+function exportCSV() {
+  const cols = [];
+  DAYS.forEach(d => PERIODS.forEach(p => {
+    const slot = (TIMETABLE[d]||[])[PERIODS.indexOf(p)];
+    cols.push(`${d} ${p.id}${slot?' ('+slot.sub+')':''}`);
+  }));
+  const header = ['Name','Roll No','Dept',...cols,'Total Present','Total Possible'];
+  const rows = students.map(s => {
+    const cells = []; let tot = 0;
+    DAYS.forEach(d => PERIODS.forEach(p => {
+      const pres = periodPresent(s, d, p.id);
+      cells.push(pres ? 'P' : 'A');
+      if (pres) tot++;
+    }));
+    return [s.name, s.roll, s.dept, ...cells, tot, DAYS.length * PERIODS.length];
+  });
+  const csv = [header,...rows].map(r=>r.map(c=>`"${c}"`).join(',')).join('\n');
+  const date = new Date().toLocaleDateString('en-IN').replace(/\//g,'-');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download = `attendance_full_${date}.csv`; a.click();
+  toast('Full attendance CSV exported!', '↓', 'success');
+}
+function showSummary() {
+  const modal = document.getElementById('summary-modal');
+  const table = document.getElementById('summary-table');
+  modal.style.display = 'block';
+  let html = `<table style="width:100%;border-collapse:collapse;font-size:11px"><thead>
+    <tr style="background:rgba(56,189,248,0.05)">
+      <th style="padding:8px;text-align:left;border:1px solid var(--border);color:var(--accent)">Student</th>
+      <th style="padding:8px;text-align:left;border:1px solid var(--border);color:var(--muted)">Roll</th>`;
+  DAYS.forEach(d => { html += `<th colspan="${PERIODS.length}" style="padding:8px;text-align:center;border:1px solid var(--border);color:var(--accent);background:rgba(56,189,248,.04)">${d}</th>`; });
+  html += `<th style="padding:8px;border:1px solid var(--border);color:var(--green)">Total</th></tr>
+    <tr style="background:var(--surface)"><th colspan="2" style="border:1px solid var(--border)"></th>`;
+  DAYS.forEach(() => PERIODS.forEach(p => { html += `<th style="padding:4px 2px;border:1px solid var(--border);color:var(--muted);font-family:var(--mono);font-weight:400">${p.label}<br><span style="font-size:8px">${p.time.split('-')[0]}</span></th>`; }));
+  html += `<th style="border:1px solid var(--border)"></th></tr></thead><tbody>`;
+  students.forEach((s, si) => {
+    let tot = 0;
+    html += `<tr style="background:${si%2===0?'var(--surface)':'var(--panel)'}">
+      <td style="padding:6px 8px;border:1px solid var(--border);font-weight:600">${s.name}</td>
+      <td style="padding:6px 8px;border:1px solid var(--border);font-family:var(--mono);color:var(--muted)">${s.roll}</td>`;
+    DAYS.forEach(d => PERIODS.forEach(p => {
+      const pres = periodPresent(s, d, p.id);
+      if (pres) tot++;
+      const slot = (TIMETABLE[d]||[])[PERIODS.indexOf(p)];
+      html += `<td style="padding:4px;text-align:center;border:1px solid var(--border);background:${pres?'rgba(52,211,153,.1)':'rgba(248,113,113,.05)'}" title="${slot?slot.sub:''}">
+        <span style="color:${pres?'var(--green)':'var(--red)'};font-weight:700">${pres?'P':'A'}</span></td>`;
+    }));
+    const pct = Math.round(tot / (DAYS.length*PERIODS.length) * 100);
+    html += `<td style="padding:6px 8px;border:1px solid var(--border);text-align:center;font-family:var(--mono);color:${pct>=75?'var(--green)':pct>=50?'var(--yellow)':'var(--red)'}">${tot}/${DAYS.length*PERIODS.length}<br><span style="font-size:9px">${pct}%</span></td></tr>`;
+  });
+  html += '</tbody></table>';
+  table.innerHTML = html;
+}
+function clearAllData() {
+  students = []; nextId = 100;
+  Store.del(LS_KEY); Store.del(LS_META);
+  render(); updateStats(); updateStorageInfo();
+  toast('All data cleared.', '🗑', 'warn'); log('All data cleared', 'w');
+}
+function closeSummary() { document.getElementById('summary-modal').style.display = 'none'; }
+function manualMark(id) {
+  const s = students.find(x => x.id === id); if (!s) return;
+  const cur = periodPresent(s, currentDay, currentPeriod);
+  markPeriod(s, currentDay, currentPeriod, !cur);
+  render(); updateStats(); saveToStorage(); renderPeriodBtns();
+  log(s.name + ' → ' + (!cur?'PRESENT':'ABSENT') + ' [' + currentDay + ' ' + currentPeriod + ']', 'i');
+}
+
+// ══════════════════════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════════════════════
+function render() {
+  const el = document.getElementById('slist');
+  const list = students.filter(s => {
+    const pres = periodPresent(s, currentDay, currentPeriod);
+    return filter === 'present' ? pres : filter === 'absent' ? !pres : true;
+  });
+  if (!list.length) {
+    el.innerHTML = '<div style="padding:40px;text-align:center;color:var(--muted);font-size:12px;font-family:var(--mono)">No students here</div>';
+    return;
+  }
+  el.innerHTML = list.map(s => {
+    const pres = periodPresent(s, currentDay, currentPeriod);
+    const time = s.attendance && s.attendance[periodKey(currentDay, currentPeriod)];
+    const totalPres = DAYS.reduce((acc, d) => acc + PERIODS.filter(p => periodPresent(s, d, p.id)).length, 0);
+    const totalPoss = DAYS.length * PERIODS.length;
+    const av = s.photo
+      ? `<img src="${s.photo}" class="s-av-img ${pres?'p':'a'}" alt="${s.name}">`
+      : `<div class="s-av ${pres?'p':'a'}">${s.name[0]}</div>`;
+    return `<div class="sitem">${av}
+      <div class="s-info">
+        <div class="s-name">${s.name}</div>
+        <div class="s-roll">${s.roll}</div>
+        <div class="s-ftag ${s.desc?'yes':'no'}">${s.desc?'● face enrolled':'○ no face data'} · ${totalPres}/${totalPoss}</div>
+      </div>
+      <div class="s-right">
+        <div class="sbadge ${pres?'p':'a'}">${pres?'PRESENT':'ABSENT'}</div>
+        ${time?`<div class="tbadge">${time}</div>`:''}
+      </div>
+      <button class="mbtn" onclick="manualMark(${s.id})">${pres?'Undo':'Mark'}</button>
+      <button class="delbtn" onclick="deleteStudent(${s.id})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function updateStats() {
+  const tot  = students.length;
+  const pres = students.filter(s => periodPresent(s, currentDay, currentPeriod)).length;
+  const abs  = tot - pres;
+  const rate = tot ? Math.round(pres/tot*100) : 0;
+  ['spres','hpres'].forEach(id => { const e=document.getElementById(id); if(e) e.textContent=pres; });
+  ['sabs','habs'].forEach(id   => { const e=document.getElementById(id); if(e) e.textContent=abs; });
+  ['stot','htot'].forEach(id   => { const e=document.getElementById(id); if(e) e.textContent=tot; });
+  document.getElementById('srate').textContent = rate + '%';
+  document.getElementById('bfill').style.width = rate + '%';
+  document.getElementById('bpct').textContent  = rate + '%';
+}
+
+function setFilter(type, el) {
+  filter = type;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('act'));
+  el.classList.add('act'); render();
+}
+
+// ══════════════════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════════════════
+function setStatus(state, label) {
+  const dot = document.getElementById('mdot');
+  dot.className = 'status-dot ' + state;
+  const lbl = document.getElementById('mlabel'); lbl.textContent = label;
+  lbl.style.color = state==='ok'?'var(--green)':state==='fail'?'var(--red)':'var(--yellow)';
+}
+function showBanner(type, msg) {
+  const b = document.getElementById('mbanner');
+  b.className = 'mode-banner ' + type; b.textContent = msg; b.style.display = 'block';
+}
+function setSaveChip(state) {
+  const c = document.getElementById('save-chip');
+  if (state==='saving') { c.className='save-pill saving'; c.textContent='⏳ Saving…'; }
+  else if (state==='saved') { c.className='save-pill saved'; c.textContent='✓ Saved';
+    setTimeout(()=>{ c.className='save-pill'; c.textContent='💾 Saved'; },2000); }
+}
+function ts() { return new Date().toLocaleTimeString('en-IN'); }
+function toast(msg, icon, type) {
+  const t = document.getElementById('toast');
+  document.getElementById('tmsg').textContent = msg;
+  document.getElementById('ticon').textContent = icon;
+  t.className = 'toast ' + type;
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.classList.remove('show'), 4500);
+}
+function log(msg, type) {
+  const b = document.getElementById('logb');
+  const d = document.createElement('div'); d.className = 'le ' + type;
+  d.innerHTML = `<span class="ts">${ts()}</span><span class="msg">${msg}</span>`;
+  b.appendChild(d); b.scrollTop = b.scrollHeight;
+}
+function clearLog() { document.getElementById('logb').innerHTML = ''; }
+function confirmDo(msg, title, fn) {
+  document.getElementById('cm-title').textContent = title;
+  document.getElementById('cm-msg').textContent = msg;
+  document.getElementById('cm-ok').onclick = () => { closeConfirm(); fn(); };
+  document.getElementById('cmb').classList.add('show');
+}
+function closeConfirm() { document.getElementById('cmb').classList.remove('show'); }
+
+tickDate(); setInterval(tickDate, 1000);
+function tickDate() {
+  const el = document.getElementById('dbar'); if (!el) return;
+  const d = new Date();
+  el.textContent = d.toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'}) + ' · ' + d.toLocaleTimeString();
+}
+</script>
+</body>
+</html>
